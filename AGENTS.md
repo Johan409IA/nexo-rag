@@ -7,9 +7,10 @@
 ## Comandos
 
 - `uv sync` · `uv run pytest` · `uv run ruff check .` · `uv run ruff format --check .`
+- CLI (requiere `.env` con `DATABASE_URL` y `GEMINI_API_KEY`; consume cuota de Gemini): `uv run --env-file .env nexo ingest <ruta.pdf> --curso "..."` · `uv run --env-file .env nexo ask "..." [--curso "..."]` (`uv run nexo --help`).
 - Integración (solo con configuración y autorización): `uv run pytest -m integration`
 - Evaluación de retrieval y generación (consume cuota de Gemini; solo con configuración y autorización): `uv run --env-file .env python eval/evaluate.py`
-- Aún no hay API, CLI `nexo` ni frontend ejecutables.
+- Aún no hay API ni frontend ejecutables.
 
 ## Convenciones — Arquitectura hexagonal: el core depende de puertos, no de SDKs/adaptadores.
 
@@ -25,9 +26,11 @@
 - No cambiar `k`, el prompt ni el chunking sin comparar contra el baseline de la Fase 2.
 - RLS habilitado, sin políticas para `anon`/`authenticated`, privilegios de tabla revocados a esos roles; backend/CLI usan PostgreSQL directo. No usar `FORCE RLS` ni exponer credenciales al frontend.
 
-## Forma de trabajar 
+## Forma de trabajar
+
 - Antes de cambios no triviales, revisa informe, roadmap y plan actual; mantén cambios acotados. No hagas commits ni cambios en Supabase sin autorización explícita.
 - Elimina archivos (scripts, tests, etc) temporales o de prueba que realices para no ensuciar el proyecto.
+- Usa gh para usar github como para crear PRs entre otras cosas que puedes hacer.
 
 ## Memoria
 
@@ -43,5 +46,6 @@
 - ⚠️ Pregunta antes de añadir dependencias, cambiar contratos/esquema o realizar acciones externas con efectos.
 - 🚫 Nunca incluyas secretos en archivos, logs, commits o respuestas.
 
-## Verificación 
+## Verificación
+
 - Ejecuta `uv run pytest` y Ruff tras cambios Python; integración con `uv run pytest -m integration` solo con configuración y autorización. No afirmes que los tests pasan si no se ejecutaron.

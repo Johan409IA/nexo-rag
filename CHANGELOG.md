@@ -12,7 +12,10 @@
 - Esquema pgvector de Supabase aplicado; ejecución de integración remota pendiente por conectividad del entorno.
 - Fase 2 de evaluación: `eval/dataset.json` (18 preguntas directas, multi-página y sin respuesta) y `eval/evaluate.py` con Hit@k, posición, scores, cobertura multi-página, comparativa sin filtro, comprobación del fallback sin LLM y hoja de revisión de generación; baseline documentado en `eval/resultados/2026-10-13.md`.
 - Adaptador `GeminiLLM` con reintentos ante 429/503 y fábrica `construir_llm_gemini` en `container.py`.
+- Fase 3 de CLI: app Typer en `cli/main.py` con `nexo ingest <ruta> --curso "..."` y `nexo ask "..." [--curso "..."]`, entry point `nexo` en `[project.scripts]` y fábricas `construir_ingestar_desde_configuracion` / `construir_preguntar_desde_configuracion` en `container.py`. Advertencia de páginas omitidas, fuentes deduplicadas como `curso · documento · página`, códigos de salida 0/1/2 y detalle seguro de errores (HTTP de Gemini o `sqlstate` de PostgreSQL, sin exponer credenciales).
+- Dependencia `typer` y empaquetado `setuptools` necesario para registrar el entry point.
 
 ### Changed
 
 - Modelo LLM fijo del MVP: `gemini-2.5-flash` → `gemini-3.5-flash-lite` (el primero ya no se ofrece a usuarios nuevos de la API y `gemini-3.8-flash` se descartó por su límite de 20 peticiones/día).
+- `pyproject.toml` pasa de proyecto sin empaquetar (`package = false`) a empaquetado con setuptools, para que `uv run nexo` instale el comando.
