@@ -9,9 +9,11 @@ from container import (
     construir_chunker,
     construir_embedder_gemini,
     construir_ingestar,
+    construir_ingestar_desde_configuracion,
     construir_llm_gemini,
     construir_loader_pdf,
     construir_preguntar,
+    construir_preguntar_desde_configuracion,
     construir_vector_store,
 )
 from core.use_cases.buscar_fragmentos import BuscarFragmentos
@@ -105,3 +107,29 @@ def test_fabrica_llm_acepta_modelo_configurado() -> None:
     llm = construir_llm_gemini("clave-de-ejemplo", modelo="gemini-otro")
 
     assert llm.modelo == "gemini-otro"
+
+
+def test_fabricas_desde_configuracion_rechazan_sin_variables_de_integracion() -> None:
+    with pytest.raises(ValueError) as error_ingesta:
+        construir_ingestar_desde_configuracion()
+
+    with pytest.raises(ValueError) as error_preguntar:
+        construir_preguntar_desde_configuracion()
+
+    assert "DATABASE_URL" in str(error_ingesta.value)
+    assert "GEMINI_API_KEY" in str(error_ingesta.value)
+    assert "DATABASE_URL" in str(error_preguntar.value)
+    assert "GEMINI_API_KEY" in str(error_preguntar.value)
+
+
+def test_fabricas_desde_configuracion_construyen_con_adaptadores_reales(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://ejemplo")
+    monkeypatch.setenv("GEMINI_API_KEY", "clave-de-ejemplo")
+
+    ingestar = construir_ingestar_desde_configuracion()
+    preguntar = construir_preguntar_desde_configuracion()
+
+    assert isinstance(ingestar, IngestarDocumento)
+    assert isinstance(preguntar, Preguntar)

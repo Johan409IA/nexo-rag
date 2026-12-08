@@ -255,14 +255,14 @@ Las mejoras se priorizan según los fallos detectados en la evaluación.
 
 ## Checklist final del MVP
 
-- [ ] Ingesta desde el CLI
-- [ ] Duplicados detectados por SHA-256
-- [ ] Advertencias de páginas casi vacías
+- [x] Ingesta desde el CLI
+- [x] Duplicados detectados por SHA-256
+- [x] Advertencias de páginas casi vacías
 - [ ] Fragmentos y embeddings en Supabase, con RLS habilitado, sin políticas para `anon`/`authenticated` y con sus privilegios de tabla revocados
 - [ ] Retrieval relevante con pgvector
 - [x] Dataset de evaluación ejecutable
 - [ ] Respuesta con fuentes y mensaje fijo sin LLM generativo cuando el retrieval devuelve cero fragmentos
-- [ ] CLI de consulta
+- [x] CLI de consulta
 - [ ] MCP con metadatos
 - [ ] API FastAPI
 - [ ] Frontend con fuentes

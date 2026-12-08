@@ -44,6 +44,27 @@ def cargar_configuracion() -> Configuracion:
     )
 
 
+def _exigir_configuracion(configuracion: Configuracion) -> tuple[str, str]:
+    """Devuelve ``(database_url, gemini_api_key)`` o lanza ``ValueError``.
+
+    El error nombra las variables faltantes, pero nunca incluye sus valores.
+    """
+    faltantes = [
+        nombre
+        for nombre, valor in (
+            ("DATABASE_URL", configuracion.database_url),
+            ("GEMINI_API_KEY", configuracion.gemini_api_key),
+        )
+        if not valor
+    ]
+    if faltantes:
+        raise ValueError(
+            f"Faltan variables de entorno: {', '.join(faltantes)}. "
+            "Configúralas en el entorno o usa `uv run --env-file .env nexo ...`."
+        )
+    return str(configuracion.database_url), str(configuracion.gemini_api_key)
+
+
 def construir_buscar_fragmentos(embedder: Embedder, store: VectorStore) -> BuscarFragmentos:
     """Construye ``BuscarFragmentos`` a partir de puertos ya instanciados."""
     return BuscarFragmentos(embedder=embedder, store=store)
@@ -91,3 +112,29 @@ def construir_llm_gemini(gemini_api_key: str, modelo: str | None = None) -> Gemi
 def construir_vector_store(database_url: str) -> PgVectorStore:
     """Construye el ``VectorStore`` de pgvector sobre la base indicada."""
     return PgVectorStore(database_url)
+
+
+def construir_ingestar_desde_configuracion() -> IngestarDocumento:
+    """Construye ``IngestarDocumento`` con los adaptadores reales del entorno."""
+    configuracion = cargar_configuracion()
+    database_url, gemini_api_key = _exigir_configuracion(configuracion)
+    return construir_ingestar(
+        loader=construir_loader_pdf(),
+        chunker=construir_chunker(),
+        embedder=construir_embedder_gemini(gemini_api_key),
+        store=construir_vector_store(database_url),
+    )
+
+
+def construir_preguntar_desde_configuracion() -> Preguntar:
+    """Construye ``Preguntar`` con los adaptadores reales del entorno."""
+    configuracion = cargar_configuracion()
+    database_url, gemini_api_key = _exigir_configuracion(configuracion)
+    buscar = construir_buscar_fragmentos(
+        embedder=construir_embedder_gemini(gemini_api_key),
+        store=construir_vector_store(database_url),
+    )
+    return construir_preguntar(
+        buscar=buscar,
+        llm=construir_llm_gemini(gemini_api_key, modelo=configuracion.gemini_llm_model),
+    )

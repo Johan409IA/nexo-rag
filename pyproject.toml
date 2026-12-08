@@ -9,10 +9,21 @@ dependencies = [
     "protobuf>=7.36.2",
     "psycopg>=3.3.6",
     "pymupdf>=1.28.2",
+    "typer==0.29.2",
 ]
 
-[tool.uv]
-package = false
+[project.scripts]
+nexo = "cli.main:app"
+
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["container"]
+
+[tool.setuptools.packages.find]
+include = ["core*", "adapters*", "cli*"]
 
 [dependency-groups]
 dev = [
