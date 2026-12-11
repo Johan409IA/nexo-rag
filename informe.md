@@ -1,7 +1,7 @@
 # Nexo: asistente de estudio sobre PDFs de clase
 
 **Fecha del informe:** 1 de octubre de 2026  
-**Última actualización:** 14 de octubre de 2026  
+**Última actualización:** 11 de diciembre de 2026  
 **Estado del proyecto:** planificación cerrada — Fase 0 en curso  
 **Versión:** MVP v1  
 **Propósito del documento:** definir de forma definitiva el alcance, arquitectura, decisiones técnicas, flujo de trabajo y fases de construcción del proyecto.
@@ -87,7 +87,7 @@ Un agente de IA como OpenCode, Claude Code u otro cliente compatible con MCP pod
 buscar_conocimiento(consulta, k, curso)
 ```
 
-El MCP **no utilizará Gemini para redactar otra respuesta**. Devolverá los fragmentos recuperados y sus fuentes para que el propio agente que invoca la herramienta genere la respuesta final.
+El MCP **no utilizará Gemini para redactar otra respuesta**. Devolverá los fragmentos recuperados y sus fuentes para que el propio agente que invoca la herramienta genere la respuesta final. La herramienta devuelve un objeto con la consulta, el curso, el total de fragmentos y la lista de fragmentos (`texto`, `documento`, `curso`, `pagina`, `score`).
 
 ---
 
@@ -162,7 +162,7 @@ Todas las decisiones necesarias para iniciar la implementación del MVP quedan c
 | Curso                 | Se indica manualmente durante la ingesta                                                                  |
 | Respuesta RAG         | Estructurada: respuesta + fuentes                                                                         |
 | CLI                   | Typer; distribución y ejecutable `nexo`                                                                   |
-| MCP                   | SDK oficial de Python / FastMCP                                                                           |
+| MCP                   | SDK oficial de Python `mcp` 2.x con `MCPServer` (antes `FastMCP`)                                         |
 | Ingesta               | Solo mediante CLI en el MVP                                                                               |
 | API pública           | Solo consultas RAG; sin ingesta pública                                                                   |
 | Arquitectura          | Hexagonal: puertos y adaptadores; un `pyproject.toml` en la raíz                                          |
@@ -419,7 +419,7 @@ Aunque no se cambiarán modelos ni proveedores durante el MVP, estos puertos se 
 | Embeddings      | `gemini-embedding-2`, 768 dimensiones | Compatible con el diseño inicial de pgvector               |
 | Base vectorial  | Supabase + PostgreSQL + pgvector      | Vectores y metadatos en un único servicio gestionado       |
 | CLI             | Typer                                 | Comandos simples sobre los mismos casos de uso             |
-| MCP             | FastMCP / SDK oficial de Python       | Integración con agentes sin duplicar el core               |
+| MCP             | SDK oficial `mcp` 2.x (`MCPServer`)   | Integración con agentes sin duplicar el core               |
 | Frontend deploy | Vercel                                | Hosting del frontend                                       |
 | Backend deploy  | Render                                | Hosting de FastAPI                                         |
 | Base de datos   | Supabase                              | PostgreSQL gestionado                                      |
@@ -691,7 +691,7 @@ buscar_conocimiento(consulta, k = 4, curso = null)
 
 El MCP llamará a `BuscarFragmentos`.
 
-No llamará a `Preguntar` ni al LLM. Validará `k` dentro del rango de 1 a 10 y devolverá los fragmentos, fuentes y score.
+No llamará a `Preguntar` ni al LLM. Validará `k` dentro del rango de 1 a 10 y devolverá un objeto con la consulta, el curso, el total y los fragmentos recuperados (texto, documento, curso, página y score).
 
 Conceptualmente:
 
@@ -1521,44 +1521,74 @@ if __name__ == "__main__":
 ## A.11 MCP
 
 ```python
-from mcp.server.fastmcp import FastMCP
-from container import buscar_fragmentos
+from typing import Annotated, TypedDict
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import Field
+
+from core.use_cases.buscar_fragmentos import K_POR_DEFECTO
+from errores import detalle_seguro
 
 
-mcp = FastMCP("rag-apuntes")
+mcp = MCPServer("rag-apuntes")
+
+
+class FragmentoRecuperado(TypedDict):
+    texto: str
+    documento: str
+    curso: str
+    pagina: int
+    score: float
+
+
+class ResultadoConocimiento(TypedDict):
+    consulta: str
+    curso: str | None
+    total: int
+    fragmentos: list[FragmentoRecuperado]
 
 
 @mcp.tool()
 def buscar_conocimiento(
-    consulta: str,
-    k: int = 4,
-    curso: str | None = None,
-) -> list[dict]:
-    """Busca información relevante en los apuntes y devuelve fragmentos con sus fuentes."""
+    consulta: Annotated[str, Field(min_length=1, description="Pregunta o tema a buscar.")],
+    k: Annotated[int, Field(ge=1, le=10, description="Máximo de fragmentos.")] = K_POR_DEFECTO,
+    curso: Annotated[str | None, Field(description="Curso por el que filtrar.")] = None,
+) -> ResultadoConocimiento:
+    """Busca fragmentos en los apuntes y devuelve su texto y procedencia."""
 
-    resultados = buscar_fragmentos.ejecutar(
-        consulta=consulta,
-        k=k,
-        curso=curso,
-    )
+    try:
+        resultados = _crear_buscar().ejecutar(consulta=consulta, k=k, curso=curso)
+    except ValueError as error:
+        raise ToolError(str(error)) from error
+    except Exception as error:
+        raise ToolError(
+            f"No se pudo completar la búsqueda ({type(error).__name__}{detalle_seguro(error)}). "
+            "Revisa la configuración y la conectividad de Supabase y Gemini."
+        ) from error
 
-    return [
-        {
-            "texto": resultado.texto,
-            "documento": resultado.documento,
-            "curso": resultado.curso,
-            "pagina": resultado.pagina,
-            "score": resultado.score,
-        }
-        for resultado in resultados
-    ]
+    return {
+        "consulta": consulta,
+        "curso": curso,
+        "total": len(resultados),
+        "fragmentos": [
+            {
+                "texto": resultado.texto,
+                "documento": resultado.documento,
+                "curso": resultado.curso,
+                "pagina": resultado.pagina,
+                "score": resultado.score,
+            }
+            for resultado in resultados
+        ],
+    }
 
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(transport="stdio")
 ```
 
-El MCP devuelve retrieval puro. No utiliza el `LLM` ni el caso de uso `Preguntar`.
+`_crear_buscar()` delega en `container.construir_buscar_fragmentos_desde_configuracion()`; es una indirección inyectable para pruebas. El MCP devuelve retrieval puro. No utiliza el `LLM` ni el caso de uso `Preguntar`. El SDK oficial 2.x (`MCPServer`) valida `k` y la consulta antes de ejecutar la herramienta, y solo el mensaje de un `ToolError` llega al modelo.
 
 ---
 

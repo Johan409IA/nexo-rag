@@ -263,7 +263,7 @@ Las mejoras se priorizan según los fallos detectados en la evaluación.
 - [x] Dataset de evaluación ejecutable
 - [ ] Respuesta con fuentes y mensaje fijo sin LLM generativo cuando el retrieval devuelve cero fragmentos
 - [x] CLI de consulta
-- [ ] MCP con metadatos
+- [x] MCP con metadatos
 - [ ] API FastAPI
 - [ ] Frontend con fuentes
 - [ ] Todo desplegado

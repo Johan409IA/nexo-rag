@@ -13,6 +13,8 @@
 - Fase 2 de evaluación: `eval/dataset.json` (18 preguntas directas, multi-página y sin respuesta) y `eval/evaluate.py` con Hit@k, posición, scores, cobertura multi-página, comparativa sin filtro, comprobación del fallback sin LLM y hoja de revisión de generación; baseline documentado en `eval/resultados/2026-10-13.md`.
 - Adaptador `GeminiLLM` con reintentos ante 429/503 y fábrica `construir_llm_gemini` en `container.py`.
 - Fase 3 de CLI: app Typer en `cli/main.py` con `nexo ingest <ruta> --curso "..."` y `nexo ask "..." [--curso "..."]`, entry point `nexo` en `[project.scripts]` y fábricas `construir_ingestar_desde_configuracion` / `construir_preguntar_desde_configuracion` en `container.py`. Advertencia de páginas omitidas, fuentes deduplicadas como `curso · documento · página`, códigos de salida 0/1/2 y detalle seguro de errores (HTTP de Gemini o `sqlstate` de PostgreSQL, sin exponer credenciales).
+- Fase 4 de MCP: servidor stdio `rag-apuntes` con la herramienta `buscar_conocimiento(consulta, k=4, curso=None)` sobre `BuscarFragmentos`, sin LLM, con `1 <= k <= 10` y salida `{consulta, curso, total, fragmentos[]}`. Entry point `nexo-mcp`, fábrica `construir_buscar_fragmentos_desde_configuracion` en `container.py` y módulo `errores.py` compartido por CLI y MCP.
+- Dependencia `mcp==2.3.0` (SDK oficial de Python, `MCPServer`) y configuración del cliente MCP (Command Code, Claude Code y OpenCode) documentada en el README.
 - Dependencia `typer` y empaquetado `setuptools` necesario para registrar el entry point.
 
 ### Changed

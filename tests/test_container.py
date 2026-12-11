@@ -6,6 +6,7 @@ import container
 from container import (
     cargar_configuracion,
     construir_buscar_fragmentos,
+    construir_buscar_fragmentos_desde_configuracion,
     construir_chunker,
     construir_embedder_gemini,
     construir_ingestar,
@@ -133,3 +134,27 @@ def test_fabricas_desde_configuracion_construyen_con_adaptadores_reales(
 
     assert isinstance(ingestar, IngestarDocumento)
     assert isinstance(preguntar, Preguntar)
+
+
+def test_fabrica_buscar_fragmentos_rechaza_sin_variables_de_integracion() -> None:
+    with pytest.raises(ValueError) as error:
+        construir_buscar_fragmentos_desde_configuracion()
+
+    assert "DATABASE_URL" in str(error.value)
+    assert "GEMINI_API_KEY" in str(error.value)
+
+
+def test_fabrica_buscar_fragmentos_construye_sin_llm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://ejemplo")
+    monkeypatch.setenv("GEMINI_API_KEY", "clave-de-ejemplo")
+
+    def _fallar(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("el MCP no debe construir el LLM")
+
+    monkeypatch.setattr(container, "construir_llm_gemini", _fallar)
+
+    buscar = construir_buscar_fragmentos_desde_configuracion()
+
+    assert isinstance(buscar, BuscarFragmentos)
