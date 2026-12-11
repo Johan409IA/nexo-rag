@@ -4,11 +4,13 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 
 ## Estado actual
 
-- Fases 0–3 completadas y cerradas; `informe.md` es la fuente de verdad.
+- Fases 0–4 completadas y cerradas; `informe.md` es la fuente de verdad.
 - Fase 2: baseline medido (k=4, sin threshold, `gemini-3.5-flash-lite`): Hit@4 = 100 % (13/13), fallback correcto sin LLM, generación sin invenciones y abstención 5/5. `eval/resultados/2026-10-13.md`.
 - Fase 3 (CLI) cerrada y verificada manualmente por Johan: ingesta con advertencia de páginas omitidas, duplicado con exit 1, `ask` con 4 fuentes en formato `curso · documento · página` y error de configuración con exit 2. `uv run pytest -q` = 118 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-11-21-fase-3-cli.md`.
+- Fase 4 (MCP) cerrada y verificada manualmente por Johan con Command Code (herramienta `mcp__nexo__buscar_conocimiento`). `uv run pytest -q` = 131 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-12-11-fase-4-mcp.md`.
 - Corpus actual en Supabase (4 documentos): S07 ingestado bajo el curso `Escalabilidad y big data` (no `Sistemas de informacion empresarial`); S15 bajo `Sistemas de informacion empresarial`.
 - Supabase: esquema aplicado; `ssl` confirmado `on`; ~14/60 conexiones en uso y conexión ~1,2 s en pruebas de estabilidad.
+- Auditoría de seguridad (2026-12-08): veredicto APTO CON CONDICIONES; 0 PELIGRO, 0 MODERADO, 3 LEVE (SEC-001 delimitación del contexto RAG, SEC-002 límites al parsear PDFs, SEC-003 texto de documentos impreso en `scripts/prueba_fase1.py`). SQL parametrizado, sin secretos versionados y sin ejecución de procesos: verificado. Pendiente: confirmar RLS en la base real y escaneo completo de dependencias.
 
 ## Decisiones (y por qué)
 
@@ -19,6 +21,9 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 - Fase 3: el proyecto se empaqueta con setuptools porque uv solo instala entry points con build system; `[project.scripts] nexo = "cli.main:app"`. `typer==0.29.2` (sin click; `typer.testing.Result.output` combina stdout+stderr).
 - El CLI no tiene lógica RAG: solo traduce entrada/salida y llama a los casos de uso vía `_crear_ingestar`/`_crear_preguntar` (inyectables en tests). Códigos de salida: 0 correcto, 1 duplicado, 2 configuración/uso.
 - Los errores inesperados del CLI muestran `type(error).__name__` más un detalle seguro (código HTTP de Gemini o `sqlstate` + mensaje del servidor de PostgreSQL), nunca `str(error)`.
+- Fase 4: `mcp==2.3.0` (SDK oficial, `MCPServer`; `mcp.server.fastmcp` ya no existe en 2.x). Servidor stdio `rag-apuntes` con `buscar_conocimiento` (objeto `consulta/curso/total/fragmentos`, k 1–10, sin LLM), entry point `nexo-mcp` y fábrica `construir_buscar_fragmentos_desde_configuracion()`.
+- El cliente lanza el servidor con `uv --directory <ruta> run --env-file <ruta>/.env nexo-mcp`, usando `/` en las rutas de Windows: con `\` el subproceso recibió el path sin separadores y uv no encontró `.env`.
+- `detalle_seguro` vive en `errores.py` y lo comparten CLI y MCP; el MCP envuelve los fallos en `ToolError` para que ni el modelo ni el log del servidor reciban la URL de PostgreSQL.
 
 ## Aprendizajes y errores a evitar
 
@@ -30,5 +35,5 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 
 ## Próximos pasos
 
-- Fase 4: MCP (`buscar_conocimiento` sobre `BuscarFragmentos`, `1 <= k <= 10`, sin LLM) y documentar el cliente en el README.
+- Fase 5: API FastAPI (`POST /ask`, `GET /cursos`, `GET /health`); reutilizar `errores.py` para los mensajes seguros.
 - Nunca copiar URL ni credenciales a logs/documentación; `.env` es local y está ignorado por Git.

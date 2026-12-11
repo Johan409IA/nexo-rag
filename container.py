@@ -138,3 +138,16 @@ def construir_preguntar_desde_configuracion() -> Preguntar:
         buscar=buscar,
         llm=construir_llm_gemini(gemini_api_key, modelo=configuracion.gemini_llm_model),
     )
+
+
+def construir_buscar_fragmentos_desde_configuracion() -> BuscarFragmentos:
+    """Construye ``BuscarFragmentos`` con los adaptadores reales del entorno.
+
+    No construye el ``LLM``: el MCP devuelve retrieval puro.
+    """
+    configuracion = cargar_configuracion()
+    database_url, gemini_api_key = _exigir_configuracion(configuracion)
+    return construir_buscar_fragmentos(
+        embedder=construir_embedder_gemini(gemini_api_key),
+        store=construir_vector_store(database_url),
+    )

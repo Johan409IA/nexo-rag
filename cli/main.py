@@ -16,6 +16,7 @@ from container import (
 from core.models import RespuestaRAG
 from core.use_cases.ingestar_documento import DocumentoDuplicadoError, IngestarDocumento
 from core.use_cases.preguntar import Preguntar
+from errores import detalle_seguro
 
 app = typer.Typer(help="Asistente de estudio sobre PDFs de clase.")
 
@@ -28,30 +29,6 @@ def _crear_preguntar() -> Preguntar:
     return construir_preguntar_desde_configuracion()
 
 
-def _detalle_seguro(error: Exception) -> str:
-    """Identifica el fallo sin exponer la conexión ni las credenciales.
-
-    Recoge el código HTTP de los errores de Gemini y el ``sqlstate`` de
-    PostgreSQL, con el mensaje del servidor cuando exista. Nunca incluye
-    ``str(error)``, que puede contener la URL de la base de datos.
-    """
-    partes: list[str] = []
-
-    codigo_http = getattr(error, "code", None)
-    if isinstance(codigo_http, int):
-        partes.append(f"HTTP {codigo_http}")
-
-    sqlstate = getattr(error, "sqlstate", None)
-    if isinstance(sqlstate, str) and sqlstate:
-        partes.append(f"sqlstate {sqlstate}")
-
-    mensaje_servidor = getattr(getattr(error, "diag", None), "message_primary", None)
-    if mensaje_servidor:
-        partes.append(str(mensaje_servidor))
-
-    return f" ({'; '.join(partes)})" if partes else ""
-
-
 def _salida_de_error(error: Exception) -> typer.Exit:
     """Convierte una excepción en un error de CLI sin exponer credenciales."""
     if isinstance(error, DocumentoDuplicadoError):
@@ -61,7 +38,7 @@ def _salida_de_error(error: Exception) -> typer.Exit:
         typer.echo(f"Error: {error}", err=True)
         return typer.Exit(code=2)
     typer.echo(
-        f"Error inesperado ({type(error).__name__}){_detalle_seguro(error)}. "
+        f"Error inesperado ({type(error).__name__}){detalle_seguro(error)}. "
         "Se omiten los datos de conexión; revisa la configuración y la conectividad "
         "de Supabase y Gemini.",
         err=True,
