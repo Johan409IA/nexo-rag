@@ -44,6 +44,17 @@ class PgVectorStore:
             ).fetchone()
             return fila is not None
 
+    def listar_cursos(self) -> list[str]:
+        with self._conexion() as conexion:
+            filas = conexion.execute(
+                "SELECT DISTINCT d.curso "
+                "FROM public.documentos d "
+                "JOIN public.fragmentos f ON f.documento_id = d.id "
+                "ORDER BY d.curso"
+            ).fetchall()
+
+        return [curso for (curso,) in filas]
+
     def guardar_documento_con_fragmentos(
         self,
         documento: Documento,
