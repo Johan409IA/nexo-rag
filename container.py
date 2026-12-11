@@ -114,6 +114,20 @@ def construir_vector_store(database_url: str) -> PgVectorStore:
     return PgVectorStore(database_url)
 
 
+def construir_vector_store_desde_configuracion() -> PgVectorStore:
+    """Construye el ``VectorStore`` con la ``DATABASE_URL`` del entorno.
+
+    Solo exige ``DATABASE_URL``: listar cursos no necesita Gemini.
+    """
+    database_url = os.environ.get("DATABASE_URL") or None
+    if not database_url:
+        raise ValueError(
+            "Faltan variables de entorno: DATABASE_URL. "
+            "Configúrala en el entorno o usa `uv run --env-file .env nexo-api`."
+        )
+    return construir_vector_store(database_url)
+
+
 def construir_ingestar_desde_configuracion() -> IngestarDocumento:
     """Construye ``IngestarDocumento`` con los adaptadores reales del entorno."""
     configuracion = cargar_configuracion()

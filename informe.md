@@ -393,7 +393,7 @@ Las fuentes se construirán a partir de los fragmentos recuperados, evitando dep
 | `VectorStore`    | Guardar y recuperar fragmentos vectorizados              | PostgreSQL + pgvector |
 | `LLM`            | Generar la respuesta final usando el contexto recuperado | Gemini                |
 
-`GET /cursos` (Fase 5) requiere listar los cursos existentes; como esa operación no está en el puerto `VectorStore` de A.2, se añadirá y probará al implementar ese endpoint, sin adelantarla a la Fase 0.
+`GET /cursos` (Fase 5) requiere listar los cursos existentes; el puerto `VectorStore` de A.2 se amplió en la Fase 5 con `listar_cursos()` (cursos distintos con al menos un fragmento, ordenados alfabéticamente), implementado en `PgVectorStore` y cubierto por el contrato de tests.
 
 En el MVP, `Embedder` devuelve vectores de 768 dimensiones tanto para documentos como para consultas. Los fakes usan valores sintéticos, pero conservan esa dimensión, cardinalidad y orden para que las pruebas no relajen el contrato.
 
@@ -751,7 +751,7 @@ Endpoints del MVP:
 - `GET /cursos`: cursos disponibles para el selector del frontend.
 - `GET /health`: comprobación básica de disponibilidad.
 
-La API validará la longitud máxima de la pregunta y responderá con errores HTTP apropiados. CORS tendrá orígenes configurables. Se evaluará un límite de tasa simple porque la API no tendrá autenticación.
+La API validará la longitud máxima de la pregunta (1000 caracteres tras `strip()`) y responderá con errores HTTP apropiados. CORS tendrá orígenes configurables mediante `CORS_ORIGINS` (por defecto `http://localhost:5173`). Se aplica un límite de tasa simple en memoria: 10 peticiones por minuto y por IP solo en `POST /ask`, con respuesta `429` y `Retry-After`; `GET /cursos` y `GET /health` quedan exentos. El contador vive en el proceso (se pierde al reiniciar y no se comparte entre réplicas), lo que basta para la única instancia del MVP. `GET /cursos` devuelve `{"cursos": [...]}` ordenado y solo cursos con fragmentos recuperables. La API se arranca con el entry point `nexo-api` (`uvicorn`).
 
 **No habrá endpoint público de ingesta en el MVP.**
 

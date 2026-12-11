@@ -4,10 +4,11 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 
 ## Estado actual
 
-- Fases 0–4 completadas y cerradas; `informe.md` es la fuente de verdad.
+- Fases 0–5 completadas y verificadas; `informe.md` es la fuente de verdad. La Fase 5 está verificada manualmente pero aún sin commit/PR.
 - Fase 2: baseline medido (k=4, sin threshold, `gemini-3.5-flash-lite`): Hit@4 = 100 % (13/13), fallback correcto sin LLM, generación sin invenciones y abstención 5/5. `eval/resultados/2026-10-13.md`.
 - Fase 3 (CLI) cerrada y verificada manualmente por Johan: ingesta con advertencia de páginas omitidas, duplicado con exit 1, `ask` con 4 fuentes en formato `curso · documento · página` y error de configuración con exit 2. `uv run pytest -q` = 118 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-11-21-fase-3-cli.md`.
 - Fase 4 (MCP) cerrada y verificada manualmente por Johan con Command Code (herramienta `mcp__nexo__buscar_conocimiento`). `uv run pytest -q` = 131 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-12-11-fase-4-mcp.md`.
+- Fase 5 (API) implementada y verificada manualmente por el agente: `uv run --env-file .env nexo-api`; `/health` ok, `/cursos` devuelve los 4 cursos reales, un `/ask` respondió con fuentes, validación 422, `/ingest` 404, preflight CORS correcto y `/docs` 200. `uv run pytest -q` = 152 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-12-11-fase-5-api.md`.
 - Corpus actual en Supabase (4 documentos): S07 ingestado bajo el curso `Escalabilidad y big data` (no `Sistemas de informacion empresarial`); S15 bajo `Sistemas de informacion empresarial`.
 - Supabase: esquema aplicado; `ssl` confirmado `on`; ~14/60 conexiones en uso y conexión ~1,2 s en pruebas de estabilidad.
 - Auditoría de seguridad (2026-12-08): veredicto APTO CON CONDICIONES; 0 PELIGRO, 0 MODERADO, 3 LEVE (SEC-001 delimitación del contexto RAG, SEC-002 límites al parsear PDFs, SEC-003 texto de documentos impreso en `scripts/prueba_fase1.py`). SQL parametrizado, sin secretos versionados y sin ejecución de procesos: verificado. Pendiente: confirmar RLS en la base real y escaneo completo de dependencias.
@@ -24,6 +25,7 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 - Fase 4: `mcp==2.3.0` (SDK oficial, `MCPServer`; `mcp.server.fastmcp` ya no existe en 2.x). Servidor stdio `rag-apuntes` con `buscar_conocimiento` (objeto `consulta/curso/total/fragmentos`, k 1–10, sin LLM), entry point `nexo-mcp` y fábrica `construir_buscar_fragmentos_desde_configuracion()`.
 - El cliente lanza el servidor con `uv --directory <ruta> run --env-file <ruta>/.env nexo-mcp`, usando `/` en las rutas de Windows: con `\` el subproceso recibió el path sin separadores y uv no encontró `.env`.
 - `detalle_seguro` vive en `errores.py` y lo comparten CLI y MCP; el MCP envuelve los fallos en `ToolError` para que ni el modelo ni el log del servidor reciban la URL de PostgreSQL.
+- Fase 5: endpoints síncronos (`def`) porque los casos de uso y psycopg son bloqueantes (FastAPI los ejecuta en threadpool). `GET /cursos` usa el nuevo `VectorStore.listar_cursos()` (cursos con fragmentos, ordenados) vía `construir_vector_store_desde_configuracion` (solo exige `DATABASE_URL`). Errores: 422 validación, 503 configuración, 500 genérico con el detalle solo en el log. El límite de tasa es un contador en proceso (`api/limitador.py`, ventana fija, reloj inyectable): no sobrevive reinicios ni réplicas.
 
 ## Aprendizajes y errores a evitar
 
@@ -32,8 +34,11 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 - `Permission denied` al ingestar significa que se pasó una carpeta, no un `.pdf`.
 - `Documento` exige `hash_sha256` de 64 hexadecimales en minúsculas; los tests deben usar hashes válidos.
 - En cmd.exe, `set X= ` deja un espacio en la variable; usar `set "X="` para vaciarla.
+- Si `nexo-mcp` está corriendo (cliente MCP abierto), `uv sync`/`uv run` fallan al reinstalar `nexo-mcp.exe` (os error 32): usar `uv add --no-sync`, instalar paquetes con `uv pip install` y ejecutar con `uv run --no-sync`; no matar el proceso del usuario.
+- La consola por defecto en Windows no interpreta `;` como separador (PowerShell sí); no encadenar comandos con `;` en shell_command.
 
 ## Próximos pasos
 
-- Fase 5: API FastAPI (`POST /ask`, `GET /cursos`, `GET /health`); reutilizar `errores.py` para los mensajes seguros.
+- Fase 5: verificar manualmente la API (`uv run --env-file .env nexo-api`, `curl` a `/health`, `/cursos`, `/ask` y `/docs`) antes de cerrarla, y luego seguir el flujo git con autorización.
+- Fase 6: frontend React + Vite consumiendo `VITE_API_URL`; el CORS de la API ya admite `http://localhost:5173` por defecto.
 - Nunca copiar URL ni credenciales a logs/documentación; `.env` es local y está ignorado por Git.

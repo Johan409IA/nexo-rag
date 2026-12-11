@@ -16,6 +16,9 @@
 - Fase 4 de MCP: servidor stdio `rag-apuntes` con la herramienta `buscar_conocimiento(consulta, k=4, curso=None)` sobre `BuscarFragmentos`, sin LLM, con `1 <= k <= 10` y salida `{consulta, curso, total, fragmentos[]}`. Entry point `nexo-mcp`, fábrica `construir_buscar_fragmentos_desde_configuracion` en `container.py` y módulo `errores.py` compartido por CLI y MCP.
 - Dependencia `mcp==2.3.0` (SDK oficial de Python, `MCPServer`) y configuración del cliente MCP (Command Code, Claude Code y OpenCode) documentada en el README.
 - Dependencia `typer` y empaquetado `setuptools` necesario para registrar el entry point.
+- Fase 5 de API: app FastAPI en `api/main.py` con `POST /ask` (pregunta validada, curso opcional, fuentes), `GET /cursos` y `GET /health`; CORS configurable (`CORS_ORIGINS`), límite de tasa en memoria de 10 peticiones/minuto por IP solo en `/ask` (429 con `Retry-After`), errores 4xx/5xx sin filtrar secretos (`detalle_seguro` solo en el log) y entry point `nexo-api`. Sin endpoint de ingesta.
+- Operación `listar_cursos()` añadida al puerto `VectorStore`, implementada en `PgVectorStore` y en el fake, con cobertura del contrato; fábrica `construir_vector_store_desde_configuracion` en `container.py`.
+- Dependencias `fastapi` y `uvicorn`, y `httpx` en el grupo de desarrollo para los tests de la API.
 
 ### Changed
 

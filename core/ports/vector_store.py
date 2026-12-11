@@ -14,9 +14,14 @@ class VectorStore(Protocol):
 
     ``buscar`` devuelve como máximo ``k`` resultados ordenados por ``score``
     descendente; ``curso`` se compara por igualdad exacta.
+
+    ``listar_cursos`` devuelve los cursos distintos que tienen al menos un
+    fragmento recuperable, ordenados alfabéticamente.
     """
 
     def existe_hash(self, hash_sha256: str) -> bool: ...
+
+    def listar_cursos(self) -> list[str]: ...
 
     def guardar_documento_con_fragmentos(
         self,

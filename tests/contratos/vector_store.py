@@ -84,6 +84,24 @@ class ContratoVectorStore:
         assert store.existe_hash(HASH_UNO) is False
         assert store.buscar(embedder.embed_consulta("cohesión"), k=10, curso=CURSO) == []
 
+    def test_listar_cursos_distintos_y_ordenados(self) -> None:
+        store = self.crear_store()
+        self.guardar(
+            store,
+            documento(HASH_UNO, nombre="a.pdf", curso=CURSO_B),
+            [fragmento("cohesión", 1)],
+        )
+        self.guardar(
+            store,
+            documento(HASH_DOS, nombre="b.pdf", curso=CURSO_A),
+            [fragmento("diseño", 1), fragmento("acoplamiento", 2)],
+        )
+
+        cursos = store.listar_cursos()
+
+        assert cursos == sorted(set(cursos))
+        assert {CURSO_A, CURSO_B} <= set(cursos)
+
     def test_buscar_respeta_k(self) -> None:
         embedder = FakeEmbedder()
         store = self.crear_store()

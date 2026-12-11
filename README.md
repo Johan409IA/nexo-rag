@@ -2,13 +2,13 @@
 
 Nexo es un proyecto educativo para construir un asistente RAG que responda preguntas sobre PDFs de clase con fuentes de curso, documento y página. El diseño contempla una CLI de ingesta/consulta, un servidor MCP, una API FastAPI y un chat web.
 
-> **Estado:** Fases 0, 1, 2, 3 y 4 completadas. La ingesta PDF, el retrieval, el baseline de evaluación, el CLI formal (`nexo ingest` / `nexo ask`) y el servidor MCP (`buscar_conocimiento`) están implementados y verificados. Siguientes fases: API (5), frontend (6) y deploy (7).
+> **Estado:** Fases 0, 1, 2, 3, 4 y 5 completadas. La ingesta PDF, el retrieval, el baseline de evaluación, el CLI formal (`nexo ingest` / `nexo ask`), el servidor MCP (`buscar_conocimiento`) y la API FastAPI (`nexo-api`) están implementados y verificados. Siguientes fases: frontend (6) y deploy (7).
 
 ## Requisitos
 
 - Python 3.13 o posterior (`.python-version` fija 3.13.7).
 - [`uv`](https://docs.astral.sh/uv/) para el entorno y las dependencias Python.
-- Para ejecutar el CLI, el servidor MCP, las pruebas manuales de Fase 1 y la evaluación: acceso a Supabase PostgreSQL, `DATABASE_URL` con SSL (`sslmode=require`) y `GEMINI_API_KEY`.
+- Para ejecutar el CLI, el servidor MCP, la API, las pruebas manuales de Fase 1 y la evaluación: acceso a Supabase PostgreSQL, `DATABASE_URL` con SSL (`sslmode=require`) y `GEMINI_API_KEY`.
 
 ## Instalación
 
@@ -68,7 +68,30 @@ uv run --env-file .env nexo ask "¿Qué es la escalabilidad horizontal?" --curso
 - `ask` imprime la respuesta y, si el retrieval devolvió fragmentos, las fuentes como `curso · documento · página`; con retrieval vacío muestra el mensaje fijo sin fuentes.
 - Códigos de salida: `0` correcto, `1` documento duplicado, `2` configuración, uso o error de servicio. Si aparece `Error inesperado (Tipo)` se añade el detalle seguro del fallo (código HTTP de Gemini o `sqlstate` de PostgreSQL) sin exponer la conexión ni las credenciales.
 
-Sin `--env-file .env`, el CLI falla con un mensaje claro indicando las variables que faltan. Aún no hay API ni frontend ejecutables.
+Sin `--env-file .env`, el CLI falla con un mensaje claro indicando las variables que faltan.
+
+## API (Fase 5)
+
+La API FastAPI expone las consultas RAG al frontend previsto. Se arranca con el entry point `nexo-api` (basado en `uvicorn`):
+
+```powershell
+uv run --env-file .env nexo-api
+```
+
+- `POST /ask` con `{"pregunta": "...", "curso": "..."}` (curso opcional): devuelve `{"respuesta": "...", "fuentes": [{"documento", "curso", "pagina"}]}`. Con retrieval vacío responde 200 con el mensaje fijo y `fuentes: []`. La pregunta se valida (no vacía, máximo 1000 caracteres).
+- `GET /cursos`: `{"cursos": [...]}` con los cursos que tienen fragmentos, ordenados.
+- `GET /health`: `{"estado": "ok"}` sin tocar la base ni Gemini.
+- Documentación interactiva en `http://127.0.0.1:8000/docs`. No hay endpoint de ingesta.
+- CORS configurable con `CORS_ORIGINS` (lista separada por comas; por defecto `http://localhost:5173`).
+- Límite de tasa en memoria: 10 peticiones por minuto por IP en `POST /ask` (429 con `Retry-After`). Sin autenticación en el MVP.
+
+```powershell
+curl.exe -s http://127.0.0.1:8000/health
+curl.exe -s http://127.0.0.1:8000/cursos
+curl.exe -s -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{\"pregunta\":\"¿Qué es la escalabilidad horizontal?\"}"
+```
+
+`API_HOST` (por defecto `127.0.0.1`) y `API_PORT` (por defecto `8000`) ajustan el servidor.
 
 ## MCP (Fase 4)
 
@@ -121,7 +144,7 @@ El servidor no redacta respuestas: el agente debe citar `curso · documento · p
 - **MCP:** servidor stdio local sobre el SDK oficial `mcp` 2.x (`MCPServer`) que expone `buscar_conocimiento` sobre `BuscarFragmentos`, sin LLM; devuelve fragmentos con procedencia y valida `1 <= k <= 10`. El cliente lo lanza con `uv --directory ... --env-file ...` para que las credenciales no salgan de `.env`.
 - **Seguridad:** RLS está habilitado en `documentos` y `fragmentos`, sin políticas para `anon`/`authenticated` y con privilegios revocados a esos roles. El backend usa PostgreSQL directo mediante `DATABASE_URL`; el frontend previsto hablará con FastAPI. No se usa `FORCE ROW LEVEL SECURITY`.
 
-Las Fases 0–4 están implementadas y verificadas. Guarda las credenciales solo en `.env` local (ignorado por Git); nunca las incluyas en commits ni en el frontend.
+Las Fases 0–5 están implementadas y verificadas. Guarda las credenciales solo en `.env` local (ignorado por Git); nunca las incluyas en commits ni en el frontend.
 
 ## Configuración
 
@@ -130,6 +153,8 @@ El script de pruebas manuales y la evaluación usan estas variables del entorno 
 - `DATABASE_URL`
 - `GEMINI_API_KEY`
 - `GEMINI_LLM_MODEL` (valor aprobado: `gemini-3.5-flash-lite`)
+- `CORS_ORIGINS` (opcional; orígenes permitidos por la API)
+- `API_HOST` / `API_PORT` (opcionales; servidor local de la API)
 
 `GEMINI_LLM_MODEL` declara el modelo generativo fijo del MVP. No compartas valores secretos en el chat ni los publiques en archivos versionados.
 
@@ -142,6 +167,7 @@ El script de pruebas manuales y la evaluación usan estas variables del entorno 
 - Plan de Fase 2: [`docs/plans/2026-10-14-fase-2-evaluacion.md`](docs/plans/2026-10-14-fase-2-evaluacion.md)
 - Plan de Fase 3: [`docs/plans/2026-11-21-fase-3-cli.md`](docs/plans/2026-11-21-fase-3-cli.md)
 - Plan de Fase 4: [`docs/plans/2026-12-11-fase-4-mcp.md`](docs/plans/2026-12-11-fase-4-mcp.md)
+- Plan de Fase 5: [`docs/plans/2026-12-11-fase-5-api.md`](docs/plans/2026-12-11-fase-5-api.md)
 - Registro de cambios: [`CHANGELOG.md`](CHANGELOG.md)
 - Instrucciones para agentes: [`AGENTS.md`](AGENTS.md)
 - Estado y decisiones entre sesiones: [`MEMORY.md`](MEMORY.md)

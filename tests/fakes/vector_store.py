@@ -12,6 +12,9 @@ class InMemoryVectorStore:
     def existe_hash(self, hash_sha256: str) -> bool:
         return any(documento.hash_sha256 == hash_sha256 for documento in self._documentos)
 
+    def listar_cursos(self) -> list[str]:
+        return sorted({documento.curso for documento, _, _ in self._fragmentos})
+
     def guardar_documento_con_fragmentos(
         self,
         documento: Documento,
