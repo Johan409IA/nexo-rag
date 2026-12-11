@@ -19,3 +19,6 @@ dist/
 Thumbs.db
 .DS_Store
 .idea/
+
+# Aprendizaje y configuración local del agente
+.commandcode/taste/

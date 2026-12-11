@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Shell(uv:*)"
+      "Shell(uv:*)",
+      "Shell(set:*)"
     ],
     "deny": [],
     "defaultMode": "default"
