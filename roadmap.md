@@ -265,6 +265,6 @@ Las mejoras se priorizan según los fallos detectados en la evaluación.
 - [x] CLI de consulta
 - [x] MCP con metadatos
 - [x] API FastAPI
-- [ ] Frontend con fuentes
+- [x] Frontend con fuentes
 - [ ] Todo desplegado
 - [x] Evaluación documentada
