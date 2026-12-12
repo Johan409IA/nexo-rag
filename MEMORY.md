@@ -10,7 +10,7 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 - Fase 4 (MCP) cerrada y verificada manualmente por Johan con Command Code (herramienta `mcp__nexo__buscar_conocimiento`). `uv run pytest -q` = 131 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-12-11-fase-4-mcp.md`.
 - Fase 5 (API) implementada y verificada manualmente por el agente: `uv run --env-file .env nexo-api`; `/health` ok, `/cursos` devuelve los 4 cursos reales, un `/ask` respondió con fuentes, validación 422, `/ingest` 404, preflight CORS correcto y `/docs` 200. `uv run pytest -q` = 152 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-12-11-fase-5-api.md`.
 - Corpus actual en Supabase (4 documentos): S07 ingestado bajo el curso `Escalabilidad y big data` (no `Sistemas de informacion empresarial`); S15 bajo `Sistemas de informacion empresarial`.
-- Fase 6 (Frontend) implementada, pendiente de verificación manual contra la API real: Vite + React + TS en `frontend/` (React 19, `react-markdown` 10 sin HTML crudo, `lucide-react` 1.90, oxlint). `npm run build` y `npm run lint` limpios; `uv run pytest -q` = 152 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-12-12-fase-6-frontend.md`.
+- Fase 6 (Frontend) cerrada y verificada con Playwright contra la API y Gemini reales (pregunta sin curso y acotada a un curso con sus fuentes): Vite + React + TS en `frontend/` (React 19, `react-markdown` 10 sin HTML crudo, `lucide-react` 1.90, oxlint). `npm run build` y `npm run lint` limpios; `uv run pytest -q` = 152 passed, 2 skipped; Ruff limpio. PR #5 fusionado a `main` (`ac63a95`). Plan en `docs/plans/2026-12-12-fase-6-frontend.md`.
 - Supabase: esquema aplicado; `ssl` confirmado `on`; ~14/60 conexiones en uso y conexión ~1,2 s en pruebas de estabilidad.
 - Auditoría de seguridad (2026-12-08): veredicto APTO CON CONDICIONES; 0 PELIGRO, 0 MODERADO, 3 LEVE (SEC-001 delimitación del contexto RAG, SEC-002 límites al parsear PDFs, SEC-003 texto de documentos impreso en `scripts/prueba_fase1.py`). SQL parametrizado, sin secretos versionados y sin ejecución de procesos: verificado. Pendiente: confirmar RLS en la base real y escaneo completo de dependencias.
 
@@ -40,5 +40,6 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 
 ## Próximos pasos
 
-- Fase 6: verificar manualmente el frontend (`uv run --env-file .env nexo-api` + `npm run dev` en `frontend/`) y después actualizar README/informe y seguir el flujo git con autorización. Luego Fase 7 (deploy).
+- Fase 7 (deploy): Render (API con `nexo-api`, `0.0.0.0` y puerto de Render), Vercel (`VITE_API_URL`) y CORS con el dominio definitivo; revisar límites vigentes y avisar del arranque en frío.
+- Pendiente menor de Fase 6: añadir la sección de frontend al `README.md` raíz e `informe.md` si se decide documentar ahí en vez de en `frontend/README.md`.
 - Nunca copiar URL ni credenciales a logs/documentación; `.env` es local y está ignorado por Git.
