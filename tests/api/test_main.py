@@ -1,5 +1,7 @@
 """Tests de la API FastAPI con dobles inyectados (sin red ni credenciales)."""
 
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -38,11 +40,13 @@ class DobleVectorStore:
 
 
 @pytest.fixture()
-def cliente(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def cliente(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setattr("api.main._crear_preguntar", lambda: DoblePreguntar())
     monkeypatch.setattr("api.main._crear_vector_store", lambda: DobleVectorStore())
     monkeypatch.setattr("api.main.limitador", LimitadorVentanaFija())
-    return TestClient(app)
+    monkeypatch.setenv("NEXO_PUBLIC_HOST", "testserver")
+    with TestClient(app) as cliente:
+        yield cliente
 
 
 def _usar(monkeypatch: pytest.MonkeyPatch, preguntar=None, store=None) -> None:
@@ -254,3 +258,134 @@ def test_limitador_por_clave() -> None:
     assert limitador.permitir("a") == (True, 0)
     assert limitador.permitir("b") == (True, 0)
     assert limitador.permitir("a")[0] is False
+
+
+def _capturar_uvicorn(monkeypatch: pytest.MonkeyPatch) -> dict:
+    llamadas: dict = {}
+
+    def _run(app: str, **opciones: object) -> None:
+        llamadas["app"] = app
+        llamadas.update(opciones)
+
+    monkeypatch.setattr("api.main.uvicorn.run", _run)
+    return llamadas
+
+
+@pytest.mark.parametrize(
+    ("entorno", "puerto_esperado"),
+    [
+        ({"PORT": "10000", "API_PORT": "9000"}, 10000),
+        ({"API_PORT": "9000"}, 9000),
+        ({}, 8000),
+    ],
+)
+def test_arranque_respeta_el_puerto(
+    monkeypatch: pytest.MonkeyPatch, entorno: dict, puerto_esperado: int
+) -> None:
+    for nombre in ("PORT", "API_PORT", "API_HOST"):
+        monkeypatch.delenv(nombre, raising=False)
+    for nombre, valor in entorno.items():
+        monkeypatch.setenv(nombre, valor)
+    llamadas = _capturar_uvicorn(monkeypatch)
+
+    from api.main import main
+
+    main()
+
+    assert llamadas["app"] == "api.main:app"
+    assert llamadas["port"] == puerto_esperado
+    assert llamadas["host"] == "127.0.0.1"
+
+
+def test_arranque_usa_api_host_para_render(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("API_HOST", "0.0.0.0")
+    llamadas = _capturar_uvicorn(monkeypatch)
+
+    from api.main import main
+
+    main()
+
+    assert llamadas["host"] == "0.0.0.0"
+
+
+TOKEN = "token-de-prueba"
+TOKEN_ESPERADO = f"Bearer {TOKEN}"
+INICIALIZAR = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "0"},
+    },
+}
+CABECERAS_MCP = {
+    "Accept": "application/json, text/event-stream",
+    "Content-Type": "application/json",
+}
+
+
+def _post_mcp(cliente: TestClient, token: str | None) -> object:
+    cabeceras = dict(CABECERAS_MCP)
+    if token is not None:
+        cabeceras["Authorization"] = f"Bearer {token}"
+    return cliente.post("/mcp", json=INICIALIZAR, headers=cabeceras)
+
+
+def test_mcp_sin_token_configurado_da_503(
+    cliente: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NEXO_MCP_TOKEN", raising=False)
+
+    respuesta = _post_mcp(cliente, TOKEN)
+
+    assert respuesta.status_code == 503
+    assert TOKEN not in respuesta.text
+
+
+def test_mcp_sin_cabecera_da_401(cliente: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NEXO_MCP_TOKEN", TOKEN)
+
+    respuesta = _post_mcp(cliente, None)
+
+    assert respuesta.status_code == 401
+
+
+def test_mcp_con_token_incorrecto_da_401(
+    cliente: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NEXO_MCP_TOKEN", TOKEN)
+
+    respuesta = _post_mcp(cliente, "otro-token")
+
+    assert respuesta.status_code == 401
+    assert "otro-token" not in respuesta.text
+
+
+def test_mcp_con_token_correcto_llega_al_protocolo(
+    cliente: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("NEXO_MCP_TOKEN", TOKEN)
+
+    respuesta = _post_mcp(cliente, TOKEN)
+
+    assert respuesta.status_code == 200
+    assert respuesta.headers["content-type"].startswith("text/event-stream")
+    assert '"name":"rag-apuntes"' in respuesta.text
+
+
+def test_mcp_responde_en_la_ruta_exacta(cliente: TestClient) -> None:
+    respuesta = cliente.get("/mcp")
+
+    assert respuesta.status_code != 404
+
+
+def test_el_resto_de_la_api_no_exige_token(
+    cliente: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NEXO_MCP_TOKEN", raising=False)
+
+    assert cliente.get("/health").status_code == 200
+    assert cliente.get("/cursos").status_code == 200
+    assert cliente.post("/ask", json={"pregunta": "¿Qué es cohesión?"}).status_code == 200

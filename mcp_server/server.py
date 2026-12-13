@@ -1,11 +1,14 @@
 """Servidor MCP de Nexo: expone el retrieval de los apuntes a agentes de IA."""
 
+import os
 from typing import Annotated, TypedDict
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
+from starlette.applications import Starlette
 
 from container import construir_buscar_fragmentos_desde_configuracion
 from core.use_cases.buscar_fragmentos import K_POR_DEFECTO, BuscarFragmentos
@@ -13,6 +16,7 @@ from errores import detalle_seguro
 
 K_MINIMO = 1
 K_MAXIMO = 10
+RUTA_MCP = "/mcp"
 
 INSTRUCCIONES = (
     "Nexo expone los apuntes de clase. Usa buscar_conocimiento para recuperar "
@@ -100,6 +104,37 @@ def buscar_conocimiento(
             for resultado in resultados
         ],
     }
+
+
+def seguridad_de_transporte() -> TransportSecuritySettings | None:
+    """Ajustes anti-DNS-rebinding para el host público, o ``None`` en local.
+
+    ``NEXO_PUBLIC_HOST`` es el hostname público sin esquema (p. ej.
+    ``nexo-api.onrender.com``). Sin él se conserva el comportamiento por defecto
+    del SDK para desarrollo y tests.
+    """
+    host = os.environ.get("NEXO_PUBLIC_HOST", "").strip()
+    if not host:
+        return None
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[host],
+        allowed_origins=[f"https://{host}"],
+    )
+
+
+def crear_app_http() -> Starlette:
+    """App ASGI del MCP por Streamable HTTP, servida en ``/mcp`` sin sesiones.
+
+    La ruta interna es ``/`` para que, montada bajo ``/mcp`` en FastAPI, la ruta
+    pública sea exactamente ``/mcp`` (con ``/mcp`` interno quedaría en
+    ``/mcp/mcp`` más una redirección que el montaje no resuelve).
+    """
+    return mcp.streamable_http_app(
+        streamable_http_path="/",
+        stateless_http=True,
+        transport_security=seguridad_de_transporte(),
+    )
 
 
 def main() -> None:

@@ -17,7 +17,7 @@
 |  4   | MCP                    |  0,5 semanas  | `buscar_conocimiento` usable desde un agente               |
 |  5   | API                    |  0,5 semanas  | `POST /ask` con CORS                                       |
 |  6   | Frontend               |   1 semana    | Chat con fuentes                                           |
-|  7   | Deploy                 |  0,5 semanas  | Vercel + Render + Supabase                                 |
+|  7   | Deploy                 |  0,5 semanas  | Vercel + Render + Supabase + MCP remoto                    |
 |  8   | Mejoras RAG            |    Abierta    | Solo con datos de la evaluación                            |
 
 **Total del MVP (fases 0–7):** unas **6–7 semanas**.
@@ -221,20 +221,29 @@ Se puede preguntar y ver las fuentes contra la API local.
 
 ### Objetivo
 
-Publicar el producto funcional.
+Publicar el producto funcional y exponer el MCP de forma remota a los agentes.
 
 ### Tareas
 
 1. Antes de nada, revisar los límites vigentes de Gemini, Supabase, Render y Vercel.
-2. Desplegar FastAPI en Render con `DATABASE_URL`, `GEMINI_API_KEY` y `GEMINI_LLM_MODEL=gemini-3.5-flash-lite`; el modelo no cambia durante el MVP.
+2. Desplegar FastAPI en Render con `DATABASE_URL`, `GEMINI_API_KEY` y `GEMINI_LLM_MODEL=gemini-3.5-flash-lite`; el modelo no cambia durante el MVP. Arrancar en `0.0.0.0` y usar el puerto que asigne Render.
 3. Desplegar el frontend en Vercel con `VITE_API_URL`.
 4. Ajustar el CORS definitivo al dominio de Vercel.
-5. Ingestar los PDFs desde el CLI local contra la base de producción.
-6. Hacer la prueba _end-to-end_ y una pasada por el checklist del MVP.
+5. Montar el MCP remoto en la misma app FastAPI con `mcp.streamable_http_app(streamable_http_path="/mcp", stateless_http=True)`, ejecutando su lifespan desde el de FastAPI; montado como última ruta, queda accesible en `https://<servicio>/mcp`.
+6. Configurar `TransportSecuritySettings` con el host público de Render: el SDK activa protección anti-DNS-rebinding y rechaza hosts que no estén en la lista.
+7. Proteger `/mcp` con un token simple: `NEXO_MCP_TOKEN` y cabecera `Authorization: Bearer`, comparado con `hmac.compare_digest`. Sin token configurado responde 503; token ausente o incorrecto, 401. El resto de la API sigue sin autenticación de usuarios.
+8. Hacer que la CLI funcione sin `uv run --env-file`: `cargar_configuracion()` carga automáticamente `%APPDATA%\nexo\.env` (o `~/.config/nexo/.env` fuera de Windows) y no sobrescribe variables ya definidas en el entorno; el mensaje de error indica la ruta del archivo.
+9. Instalar la CLI con `uv tool install --editable .` y comprobar que `nexo`, `nexo-api` y `nexo-mcp` quedan en el PATH sin `uv`.
+10. Ingestar los PDFs desde la CLI local contra la base de producción.
+11. Probar el MCP remoto desde un agente con y sin token, y hacer la prueba _end-to-end_ (frontend → API → Supabase/Gemini) con una pasada por el checklist del MVP.
+
+### Hecho cuando
+
+El frontend desplegado responde con fuentes, `nexo ingest` y `nexo ask` funcionan sin `uv` ni `--env-file`, y un agente conectado a `https://<servicio>/mcp` recupera fragmentos solo con el token correcto.
 
 ### Riesgo
 
-El plan gratuito de Render puede “dormir” el servicio y la primera petición tardará. Hay que avisarlo en la interfaz.
+El plan gratuito de Render puede “dormir” el servicio: la primera petición, incluida la conexión MCP, tardará o puede agotar el timeout del cliente. Hay que avisarlo en la interfaz y en la documentación del MCP.
 
 ---
 

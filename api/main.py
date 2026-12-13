@@ -5,13 +5,18 @@ endpoint de ingesta ni de escritura. La API no contiene lógica RAG: construye
 los casos de uso con ``container.py`` y traduce HTTP ↔ modelos.
 """
 
+import hmac
+import json
 import logging
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from api.limitador import LimitadorVentanaFija
 from container import (
@@ -22,6 +27,7 @@ from core.models import RespuestaRAG
 from core.ports.vector_store import VectorStore
 from core.use_cases.preguntar import Preguntar
 from errores import detalle_seguro
+from mcp_server.server import RUTA_MCP, crear_app_http
 
 logger = logging.getLogger(__name__)
 
@@ -94,10 +100,48 @@ def _origenes_cors() -> list[str]:
     return [origen.strip() for origen in valor.split(",") if origen.strip()]
 
 
+class _MontajeMCP:
+    """Enruta las peticiones a la app MCP del arranque actual.
+
+    La ``StreamableHTTPSessionManager`` del SDK solo puede arrancar una vez por
+    instancia, así que el lifespan crea una app nueva en cada arranque (reinicios,
+    tests) y este montaje siempre sirve la vigente.
+    """
+
+    def __init__(self) -> None:
+        self.app: ASGIApp | None = None
+
+    def preparar(self) -> ASGIApp:
+        self.app = crear_app_http()
+        return self.app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if self.app is None:
+            await _respuesta_json(scope, send, 503, "El MCP remoto no está iniciado.")
+            return
+        await self.app(scope, receive, send)
+
+
+_montaje_mcp = _MontajeMCP()
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Ejecuta el lifespan del MCP HTTP dentro del de FastAPI."""
+    del app
+    app_mcp = _montaje_mcp.preparar()
+    try:
+        async with app_mcp.router.lifespan_context(app_mcp):
+            yield
+    finally:
+        _montaje_mcp.app = None
+
+
 app = FastAPI(
     title="Nexo API",
     description="Consultas RAG sobre los apuntes de clase.",
     version="0.1.0",
+    lifespan=_lifespan,
 )
 
 app.add_middleware(
@@ -182,11 +226,58 @@ def health() -> HealthSalida:
     return HealthSalida(estado="ok")
 
 
+class TokenMCPMiddleware:
+    """Exige ``Authorization: Bearer <NEXO_MCP_TOKEN>`` solo en ``/mcp``."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("type") != "http" or scope.get("path") != RUTA_MCP:
+            await self.app(scope, receive, send)
+            return
+
+        esperado = os.environ.get("NEXO_MCP_TOKEN") or ""
+        if not esperado:
+            await _respuesta_json(
+                scope,
+                send,
+                503,
+                "El MCP remoto no está configurado en el servidor.",
+            )
+            return
+
+        cabecera = dict(scope.get("headers") or []).get(b"authorization", b"")
+        recibido = cabecera.decode("latin-1")
+        if not hmac.compare_digest(recibido, f"Bearer {esperado}"):
+            await _respuesta_json(scope, send, 401, "Token MCP ausente o incorrecto.")
+            return
+
+        await self.app(scope, receive, send)
+
+
+async def _respuesta_json(scope: Scope, send: Send, estado: int, mensaje: str) -> None:
+    """Responde JSON sin reflejar ningún token recibido."""
+    cuerpo = json.dumps({"detail": mensaje}, ensure_ascii=False).encode("utf-8")
+    cabeceras = [
+        (b"content-type", b"application/json; charset=utf-8"),
+        (b"content-length", str(len(cuerpo)).encode("ascii")),
+    ]
+    if scope.get("method") == "HEAD":
+        cuerpo = b""
+    await send({"type": "http.response.start", "status": estado, "headers": cabeceras})
+    await send({"type": "http.response.body", "body": cuerpo})
+
+
+app.add_middleware(TokenMCPMiddleware)
+app.mount(RUTA_MCP, _montaje_mcp)
+
+
 def main() -> None:
     uvicorn.run(
         "api.main:app",
         host=os.environ.get("API_HOST", "127.0.0.1"),
-        port=int(os.environ.get("API_PORT", "8000")),
+        port=int(os.environ.get("PORT") or os.environ.get("API_PORT") or "8000"),
     )
 
 
