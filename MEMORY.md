@@ -4,7 +4,7 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 
 ## Estado actual
 
-- Fases 0–5 completadas y verificadas; `informe.md` es la fuente de verdad. La Fase 5 está verificada manualmente pero aún sin commit/PR.
+- Fases 0–7 completadas; `informe.md` es la fuente de verdad. Fase 7 desplegada: backend en Render (`https://nexo-api-wqtm.onrender.com`, `srv-dceujft6e07s73atseb0`) y frontend en Vercel (`https://nexo-black-seven.vercel.app`, proyecto `nexo`, root `frontend/`). `uv run pytest -q` = 167 passed, 2 skipped; Ruff limpio; `npm run build`/`lint` del frontend limpios. Plan en `docs/plans/2026-12-12-fase-7-deploy.md` (PR #6 y #7 fusionados).
 - Fase 2: baseline medido (k=4, sin threshold, `gemini-3.5-flash-lite`): Hit@4 = 100 % (13/13), fallback correcto sin LLM, generación sin invenciones y abstención 5/5. `eval/resultados/2026-10-13.md`.
 - Fase 3 (CLI) cerrada y verificada manualmente por Johan: ingesta con advertencia de páginas omitidas, duplicado con exit 1, `ask` con 4 fuentes en formato `curso · documento · página` y error de configuración con exit 2. `uv run pytest -q` = 118 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-11-21-fase-3-cli.md`.
 - Fase 4 (MCP) cerrada y verificada manualmente por Johan con Command Code (herramienta `mcp__nexo__buscar_conocimiento`). `uv run pytest -q` = 131 passed, 2 skipped; Ruff limpio. Plan en `docs/plans/2026-12-11-fase-4-mcp.md`.
@@ -41,6 +41,6 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 
 ## Próximos pasos
 
-- Fase 7 (deploy): Render (API en `0.0.0.0` y puerto de Render), Vercel (`VITE_API_URL`), CORS definitivo, MCP remoto en `/mcp` con token y CLI con `uv tool install --editable .`; revisar límites y avisar del arranque en frío.
+- Pendiente de la Fase 7: crear `%APPDATA%\nexo\.env` para usar `nexo ask`/`nexo ingest` sin `uv` (la CLI ya está instalada con `uv tool install --editable .`), y verificar el MCP remoto con token (sin token ya da 401).
 - Pendiente menor de Fase 6: añadir la sección de frontend al `README.md` raíz e `informe.md` si se decide documentar ahí en vez de en `frontend/README.md`.
 - Nunca copiar URL ni credenciales a logs/documentación; `.env` es local y está ignorado por Git.

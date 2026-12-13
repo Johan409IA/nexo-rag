@@ -273,7 +273,8 @@ Las mejoras se priorizan según los fallos detectados en la evaluación.
 - [ ] Respuesta con fuentes y mensaje fijo sin LLM generativo cuando el retrieval devuelve cero fragmentos
 - [x] CLI de consulta
 - [x] MCP con metadatos
+- [x] MCP remoto en `/mcp` protegido con token
 - [x] API FastAPI
 - [x] Frontend con fuentes
-- [ ] Todo desplegado
+- [x] Todo desplegado (Render + Vercel + Supabase)
 - [x] Evaluación documentada

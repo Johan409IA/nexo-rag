@@ -2,7 +2,7 @@
 
 Nexo es un proyecto educativo para construir un asistente RAG que responda preguntas sobre PDFs de clase con fuentes de curso, documento y página. El diseño contempla una CLI de ingesta/consulta, un servidor MCP, una API FastAPI y un chat web.
 
-> **Estado:** Fases 0, 1, 2, 3, 4 y 5 completadas. La ingesta PDF, el retrieval, el baseline de evaluación, el CLI formal (`nexo ingest` / `nexo ask`), el servidor MCP (`buscar_conocimiento`) y la API FastAPI (`nexo-api`) están implementados y verificados. Siguientes fases: frontend (6) y deploy (7).
+> **Estado:** Fases 0–7 completadas. Ingesta, retrieval, evaluación, CLI, MCP, API, frontend y despliegue (Render + Vercel + Supabase + MCP remoto) implementados. Ver [Despliegue](#despliegue-fase-7) para las URLs y cómo se opera.
 
 ## Requisitos
 
@@ -158,6 +158,39 @@ El script de pruebas manuales y la evaluación usan estas variables del entorno 
 
 `GEMINI_LLM_MODEL` declara el modelo generativo fijo del MVP. No compartas valores secretos en el chat ni los publiques en archivos versionados.
 
+## Despliegue (Fase 7)
+
+Arquitectura desplegada:
+
+```text
+Vercel  →  frontend React + Vite      https://nexo-black-seven.vercel.app
+   │
+   ▼
+Render  →  FastAPI (+ MCP en /mcp)    https://nexo-api-wqtm.onrender.com
+   │
+   ├──► Gemini
+   └──► Supabase (PostgreSQL + pgvector, East US Ohio)
+```
+
+- **Backend (Render):** servicio `nexo-api` definido en [`render.yaml`](render.yaml) (Python, plan free, región Ohio, health check `/health`, auto-deploy desactivado). Escucha en `0.0.0.0` y en el puerto que asigna Render (`PORT` tiene prioridad sobre `API_PORT`).
+- **Frontend (Vercel):** proyecto `nexo` con root `frontend/` y `VITE_API_URL=https://nexo-api-wqtm.onrender.com` en producción. Despliegue manual con Vercel CLI (`vercel deploy --prod`); el repo no está conectado a Vercel para evitar despliegues automáticos.
+- **CORS:** `CORS_ORIGINS` en Render es exactamente `https://nexo-black-seven.vercel.app`.
+- **Arranque en frío:** el plan gratuito de Render duerme el servicio tras 15 minutos sin tráfico y tarda alrededor de un minuto en despertar. La primera petición (también la primera conexión MCP) puede tardar: no es un error. El frontend ya avisa de ello en su mensaje de error de red.
+
+### MCP remoto
+
+El mismo servidor MCP también se sirve por HTTP en `https://nexo-api-wqtm.onrender.com/mcp` (Streamable HTTP sin sesiones). Exige la cabecera `Authorization: Bearer <NEXO_MCP_TOKEN>`: sin token configurado en el servidor responde 503; con token ausente o incorrecto, 401. El resto de la API no exige token. Los hosts aceptados están limitados por `NEXO_PUBLIC_HOST` (protección anti-DNS-rebinding).
+
+### CLI personal
+
+Para uso propio, sin `uv` ni `--env-file`:
+
+```powershell
+uv tool install --editable .
+```
+
+Instala `nexo`, `nexo-api` y `nexo-mcp` en el PATH. La configuración se lee del entorno o de `%APPDATA%\nexo\.env` (Windows) / `~/.config/nexo/.env` (resto); lo ya definido en el entorno manda. Después: `nexo ask "..."` o `nexo ingest <ruta.pdf> --curso "..."`.
+
 ## Documentación del proyecto
 
 - Fuente de verdad y diseño: [`informe.md`](informe.md)
@@ -168,6 +201,8 @@ El script de pruebas manuales y la evaluación usan estas variables del entorno 
 - Plan de Fase 3: [`docs/plans/2026-11-21-fase-3-cli.md`](docs/plans/2026-11-21-fase-3-cli.md)
 - Plan de Fase 4: [`docs/plans/2026-12-11-fase-4-mcp.md`](docs/plans/2026-12-11-fase-4-mcp.md)
 - Plan de Fase 5: [`docs/plans/2026-12-11-fase-5-api.md`](docs/plans/2026-12-11-fase-5-api.md)
+- Plan de Fase 6: [`docs/plans/2026-12-12-fase-6-frontend.md`](docs/plans/2026-12-12-fase-6-frontend.md)
+- Plan de Fase 7: [`docs/plans/2026-12-12-fase-7-deploy.md`](docs/plans/2026-12-12-fase-7-deploy.md)
 - Registro de cambios: [`CHANGELOG.md`](CHANGELOG.md)
 - Instrucciones para agentes: [`AGENTS.md`](AGENTS.md)
 - Estado y decisiones entre sesiones: [`MEMORY.md`](MEMORY.md)
