@@ -1,7 +1,7 @@
 # Nexo: asistente de estudio sobre PDFs de clase
 
 **Fecha del informe:** 1 de octubre de 2026  
-**Última actualización:** 11 de diciembre de 2026  
+**Última actualización:** 12 de diciembre de 2026  
 **Estado del proyecto:** planificación cerrada — Fase 0 en curso  
 **Versión:** MVP v1  
 **Propósito del documento:** definir de forma definitiva el alcance, arquitectura, decisiones técnicas, flujo de trabajo y fases de construcción del proyecto.
@@ -114,12 +114,13 @@ El MCP **no utilizará Gemini para redactar otra respuesta**. Devolverá los fra
 - API REST con FastAPI para consultas del frontend.
 - Frontend React + Vite.
 - Evaluación separada de retrieval y generación.
-- Despliegue del frontend, backend y base de datos.
+- Despliegue del frontend, backend, base de datos y MCP remoto.
 
 ### 4.2 Fuera del MVP
 
 - OCR para PDFs escaneados.
-- Autenticación.
+- Autenticación de usuarios (el MCP remoto usa un token compartido simple).
+- Distribución pública del CLI (se instala localmente para uso personal).
 - Multiusuario.
 - Multi-tenant.
 - Subida pública de documentos desde el frontend.
@@ -162,7 +163,9 @@ Todas las decisiones necesarias para iniciar la implementación del MVP quedan c
 | Curso                 | Se indica manualmente durante la ingesta                                                                  |
 | Respuesta RAG         | Estructurada: respuesta + fuentes                                                                         |
 | CLI                   | Typer; distribución y ejecutable `nexo`                                                                   |
+| CLI personal          | Instalación con `uv tool install --editable .`; configuración desde `%APPDATA%\nexo\.env`                 |
 | MCP                   | SDK oficial de Python `mcp` 2.x con `MCPServer` (antes `FastMCP`)                                         |
+| MCP remoto            | `streamable_http_app` en `/mcp` de la API, protegido con `NEXO_MCP_TOKEN`                                 |
 | Ingesta               | Solo mediante CLI en el MVP                                                                               |
 | API pública           | Solo consultas RAG; sin ingesta pública                                                                   |
 | Arquitectura          | Hexagonal: puertos y adaptadores; un `pyproject.toml` en la raíz                                          |
@@ -681,6 +684,8 @@ Responsabilidades:
 
 El CLI no contendrá lógica propia del RAG. Solo transformará entrada/salida y llamará a los casos de uso.
 
+La CLI es de uso personal: se instala con `uv tool install --editable .` para tener `nexo` en el PATH y lee sus credenciales del entorno o de un archivo de usuario (`%APPDATA%\nexo\.env` en Windows, `~/.config/nexo/.env` fuera de Windows). No se distribuye a terceros ni se publica en PyPI.
+
 ### 15.2 MCP
 
 Herramienta principal:
@@ -692,6 +697,8 @@ buscar_conocimiento(consulta, k = 4, curso = null)
 El MCP llamará a `BuscarFragmentos`.
 
 No llamará a `Preguntar` ni al LLM. Validará `k` dentro del rango de 1 a 10 y devolverá un objeto con la consulta, el curso, el total y los fragmentos recuperados (texto, documento, curso, página y score).
+
+Además del transporte stdio local, la Fase 7 expone el mismo servidor por HTTP en `https://<servicio>/mcp` con `streamable_http_app`. Ese endpoint exige `Authorization: Bearer` con el token `NEXO_MCP_TOKEN`; el transporte local sigue disponible para uso propio.
 
 Conceptualmente:
 
@@ -775,27 +782,28 @@ El frontend solo hablará con FastAPI. No incluirá claves de Gemini ni cadenas 
 
 ## 16. Seguridad y exposición del sistema
 
-El proyecto no tendrá autenticación durante el MVP.
+El MVP no tendrá autenticación de usuarios. La única excepción es el endpoint MCP remoto, que exige un token compartido (`NEXO_MCP_TOKEN`).
 
 RLS estará habilitado en `public.documentos` y `public.fragmentos`, sin políticas para `anon` ni `authenticated`, y se revocarán explícitamente los privilegios de tabla de esos roles. El frontend público solo hablará con FastAPI y nunca consultará directamente la Data API de Supabase. El backend y el CLI acceden por `DATABASE_URL` desde entornos confiables; no se usa `FORCE ROW LEVEL SECURITY`.
 
 Por esa razón se evitará exponer operaciones de escritura costosas o sensibles.
 
 ```text
-CLI local
+CLI local (uso personal)
 └── ingesta
 
 Frontend público
 └── consulta
 
-MCP local/configurado
+MCP remoto /mcp (token) o local
 └── retrieval
 ```
 
 Las siguientes credenciales deben existir únicamente en backend/CLI:
 
 - `DATABASE_URL`;
-- `GEMINI_API_KEY`.
+- `GEMINI_API_KEY`;
+- `NEXO_MCP_TOKEN` (solo backend).
 
 Nunca deben exponerse mediante variables `VITE_*`.
 
@@ -879,7 +887,7 @@ Vercel
        │
        ▼
 Render
-└── FastAPI
+└── FastAPI (/ask, /cursos, /health, /mcp)
        │
        ├────────► Gemini
        │
@@ -895,9 +903,12 @@ Backend/CLI:
 DATABASE_URL
 GEMINI_API_KEY
 GEMINI_LLM_MODEL=gemini-3.5-flash-lite
+NEXO_MCP_TOKEN
+API_HOST=0.0.0.0
+API_PORT=<puerto de Render>
 ```
 
-`GEMINI_LLM_MODEL` se define por entorno para despliegue, pero el valor de producto aprobado permanece fijo durante el MVP; no existe selección dinámica de modelo.
+`GEMINI_LLM_MODEL` se define por entorno para despliegue, pero el valor de producto aprobado permanece fijo durante el MVP; no existe selección dinámica de modelo. `API_HOST` y `API_PORT` deben usar `0.0.0.0` y el puerto asignado por Render. `NEXO_MCP_TOKEN` protege `/mcp`; sin él, el endpoint responde 503. En la máquina local, el CLI obtiene `DATABASE_URL` y `GEMINI_API_KEY` del entorno o de `%APPDATA%\nexo\.env`.
 
 Frontend:
 
@@ -1012,12 +1023,14 @@ Entregables:
 
 ### Fase 7 — Deploy
 
-**Objetivo:** publicar el producto funcional.
+**Objetivo:** publicar el producto funcional y exponer el MCP de forma remota.
 
 Entregables:
 
 - frontend en Vercel;
-- FastAPI en Render;
+- FastAPI en Render, escuchando en `0.0.0.0` y en el puerto asignado;
+- MCP remoto en `/mcp` con `streamable_http_app` y token `NEXO_MCP_TOKEN`;
+- CLI personal instalada con `uv tool install --editable .` y configuración desde `%APPDATA%\nexo\.env`;
 - PostgreSQL + pgvector en Supabase (región East US, Ohio), con RLS habilitado, sin políticas para `anon`/`authenticated` y con sus privilegios de tabla revocados;
 - variables de entorno, incluido `GEMINI_LLM_MODEL=gemini-3.5-flash-lite`;
 - CORS definitivo;
@@ -1104,9 +1117,11 @@ El MVP podrá considerarse terminado cuando:
 - [ ] RLS esté habilitado en las tablas de conocimiento sin políticas públicas y sin privilegios de tabla para `anon`/`authenticated`;
 - [ ] el CLI permita consultar el RAG;
 - [ ] el MCP devuelva fragmentos con metadatos;
+- [ ] el MCP remoto responda en `/mcp` con el token correcto y rechace las peticiones sin token;
 - [ ] FastAPI exponga las consultas;
 - [ ] el frontend permita preguntar y visualizar fuentes;
 - [ ] frontend, backend y base de datos estén desplegados;
+- [ ] la CLI se ejecute sin `uv` ni `--env-file` usando la configuración de usuario;
 - [ ] exista al menos una evaluación documentada del comportamiento del sistema.
 
 ---

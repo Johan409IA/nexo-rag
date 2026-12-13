@@ -1,4 +1,5 @@
 import importlib
+from pathlib import Path
 
 import pytest
 
@@ -16,6 +17,7 @@ from container import (
     construir_preguntar,
     construir_preguntar_desde_configuracion,
     construir_vector_store,
+    ruta_env_usuario,
 )
 from core.use_cases.buscar_fragmentos import BuscarFragmentos
 from core.use_cases.ingestar_documento import IngestarDocumento
@@ -24,10 +26,11 @@ from tests.fakes import FakeChunker, FakeDocumentLoader, FakeEmbedder, FakeLLM, 
 
 
 @pytest.fixture(autouse=True)
-def entorno_limpio(monkeypatch: pytest.MonkeyPatch) -> None:
+def entorno_limpio(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_LLM_MODEL", raising=False)
+    monkeypatch.setenv("APPDATA", str(tmp_path))
 
 
 def test_configuracion_sin_variables_de_integracion() -> None:
@@ -158,3 +161,55 @@ def test_fabrica_buscar_fragmentos_construye_sin_llm(
     buscar = construir_buscar_fragmentos_desde_configuracion()
 
     assert isinstance(buscar, BuscarFragmentos)
+
+
+def _escribir_env_usuario(tmp_path: Path, contenido: str) -> Path:
+    ruta = tmp_path / "nexo" / ".env"
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(contenido, encoding="utf-8")
+    return ruta
+
+
+def test_ruta_env_usuario_usa_appdata_en_windows(tmp_path: Path) -> None:
+    assert ruta_env_usuario() == tmp_path / "nexo" / ".env"
+
+
+def test_env_usuario_rellena_variables_faltantes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _escribir_env_usuario(
+        tmp_path,
+        "# comentario\n\nDATABASE_URL=postgresql://desde-archivo\n"
+        "GEMINI_API_KEY='clave-entre-comillas'\nGEMINI_LLM_MODEL=\"modelo-archivo\"\n",
+    )
+
+    configuracion = cargar_configuracion()
+
+    assert configuracion.database_url == "postgresql://desde-archivo"
+    assert configuracion.gemini_api_key == "clave-entre-comillas"
+    assert configuracion.gemini_llm_model == "modelo-archivo"
+
+
+def test_env_usuario_no_sobrescribe_el_entorno(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _escribir_env_usuario(tmp_path, "DATABASE_URL=postgresql://desde-archivo\n")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://desde-entorno")
+
+    assert cargar_configuracion().database_url == "postgresql://desde-entorno"
+
+
+def test_env_usuario_ausente_no_falla(tmp_path: Path) -> None:
+    assert not (tmp_path / "nexo" / ".env").exists()
+
+    configuracion = cargar_configuracion()
+
+    assert configuracion.database_url is None
+    assert configuracion.gemini_api_key is None
+
+
+def test_error_de_configuracion_indica_la_ruta_del_env_usuario(tmp_path: Path) -> None:
+    with pytest.raises(ValueError) as error:
+        construir_ingestar_desde_configuracion()
+
+    assert str(tmp_path / "nexo" / ".env") in str(error.value)

@@ -1,5 +1,7 @@
 import os
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from adapters.ai.gemini_embedder import GeminiEmbedder
 from adapters.ai.gemini_llm import GeminiLLM
@@ -32,11 +34,49 @@ class Configuracion:
     gemini_api_key: str | None = field(default=None, repr=False)
 
 
-def cargar_configuracion() -> Configuracion:
-    """Lee las variables de entorno del proceso con biblioteca estándar.
+def ruta_env_usuario() -> Path:
+    """Ruta del ``.env`` personal: ``%APPDATA%\\nexo\\.env`` en Windows."""
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA")
+        if base:
+            return Path(base) / "nexo" / ".env"
+        return Path.home() / "AppData" / "Roaming" / "nexo" / ".env"
+    return Path.home() / ".config" / "nexo" / ".env"
 
-    No busca `.env` ni inicia integraciones: solo se ejecuta al invocarla.
+
+def _cargar_env_usuario() -> None:
+    """Carga el ``.env`` personal sin sobrescribir el entorno del proceso.
+
+    Ignora líneas vacías y comentarios ``#``, recorta comillas simples o dobles
+    del valor y aplica cada clave con ``os.environ.setdefault``: lo ya definido
+    en el entorno manda siempre. Un archivo ausente o ilegible no es un error.
     """
+    try:
+        contenido = ruta_env_usuario().read_text(encoding="utf-8")
+    except OSError:
+        return
+    for linea in contenido.splitlines():
+        linea = linea.strip()
+        if not linea or linea.startswith("#") or "=" not in linea:
+            continue
+        clave, valor = linea.split("=", 1)
+        clave = clave.strip()
+        if not clave:
+            continue
+        valor = valor.strip()
+        if len(valor) >= 2 and valor[0] == valor[-1] and valor[0] in "\"'":
+            valor = valor[1:-1]
+        os.environ.setdefault(clave, valor)
+
+
+def cargar_configuracion() -> Configuracion:
+    """Lee las variables de entorno tras cargar el ``.env`` personal.
+
+    El archivo de usuario (``ruta_env_usuario()``) solo rellena variables que el
+    entorno no haya definido ya. No inicia integraciones: solo se ejecuta al
+    invocarla.
+    """
+    _cargar_env_usuario()
     return Configuracion(
         database_url=os.environ.get("DATABASE_URL") or None,
         gemini_api_key=os.environ.get("GEMINI_API_KEY") or None,
@@ -44,10 +84,18 @@ def cargar_configuracion() -> Configuracion:
     )
 
 
+def _mensaje_faltantes(faltantes: list[str]) -> str:
+    return (
+        f"Faltan variables de entorno: {', '.join(faltantes)}. "
+        f"Defínelas en el entorno o en {ruta_env_usuario()}."
+    )
+
+
 def _exigir_configuracion(configuracion: Configuracion) -> tuple[str, str]:
     """Devuelve ``(database_url, gemini_api_key)`` o lanza ``ValueError``.
 
-    El error nombra las variables faltantes, pero nunca incluye sus valores.
+    El error nombra las variables faltantes y la ruta del ``.env`` personal,
+    pero nunca incluye sus valores.
     """
     faltantes = [
         nombre
@@ -58,10 +106,7 @@ def _exigir_configuracion(configuracion: Configuracion) -> tuple[str, str]:
         if not valor
     ]
     if faltantes:
-        raise ValueError(
-            f"Faltan variables de entorno: {', '.join(faltantes)}. "
-            "Configúralas en el entorno o usa `uv run --env-file .env nexo ...`."
-        )
+        raise ValueError(_mensaje_faltantes(faltantes))
     return str(configuracion.database_url), str(configuracion.gemini_api_key)
 
 
@@ -115,16 +160,13 @@ def construir_vector_store(database_url: str) -> PgVectorStore:
 
 
 def construir_vector_store_desde_configuracion() -> PgVectorStore:
-    """Construye el ``VectorStore`` con la ``DATABASE_URL`` del entorno.
+    """Construye el ``VectorStore`` con la ``DATABASE_URL`` configurada.
 
     Solo exige ``DATABASE_URL``: listar cursos no necesita Gemini.
     """
-    database_url = os.environ.get("DATABASE_URL") or None
+    database_url = cargar_configuracion().database_url
     if not database_url:
-        raise ValueError(
-            "Faltan variables de entorno: DATABASE_URL. "
-            "Configúrala en el entorno o usa `uv run --env-file .env nexo-api`."
-        )
+        raise ValueError(_mensaje_faltantes(["DATABASE_URL"]))
     return construir_vector_store(database_url)
 
 

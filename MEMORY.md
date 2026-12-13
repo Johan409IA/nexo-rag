@@ -27,6 +27,7 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 - El cliente lanza el servidor con `uv --directory <ruta> run --env-file <ruta>/.env nexo-mcp`, usando `/` en las rutas de Windows: con `\` el subproceso recibió el path sin separadores y uv no encontró `.env`.
 - `detalle_seguro` vive en `errores.py` y lo comparten CLI y MCP; el MCP envuelve los fallos en `ToolError` para que ni el modelo ni el log del servidor reciban la URL de PostgreSQL.
 - Fase 5: endpoints síncronos (`def`) porque los casos de uso y psycopg son bloqueantes (FastAPI los ejecuta en threadpool). `GET /cursos` usa el nuevo `VectorStore.listar_cursos()` (cursos con fragmentos, ordenados) vía `construir_vector_store_desde_configuracion` (solo exige `DATABASE_URL`). Errores: 422 validación, 503 configuración, 500 genérico con el detalle solo en el log. El límite de tasa es un contador en proceso (`api/limitador.py`, ventana fija, reloj inyectable): no sobrevive reinicios ni réplicas.
+- Fase 7 ampliada (2026-12-12): el MCP remoto se monta en la API con `streamable_http_app` en `/mcp` y exige `NEXO_MCP_TOKEN`; la CLI es personal, se instala con `uv tool install --editable .` y lee `%APPDATA%\nexo\.env` sin `--env-file`.
 
 ## Aprendizajes y errores a evitar
 
@@ -40,6 +41,6 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 
 ## Próximos pasos
 
-- Fase 7 (deploy): Render (API con `nexo-api`, `0.0.0.0` y puerto de Render), Vercel (`VITE_API_URL`) y CORS con el dominio definitivo; revisar límites vigentes y avisar del arranque en frío.
+- Fase 7 (deploy): Render (API en `0.0.0.0` y puerto de Render), Vercel (`VITE_API_URL`), CORS definitivo, MCP remoto en `/mcp` con token y CLI con `uv tool install --editable .`; revisar límites y avisar del arranque en frío.
 - Pendiente menor de Fase 6: añadir la sección de frontend al `README.md` raíz e `informe.md` si se decide documentar ahí en vez de en `frontend/README.md`.
 - Nunca copiar URL ni credenciales a logs/documentación; `.env` es local y está ignorado por Git.
