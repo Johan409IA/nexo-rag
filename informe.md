@@ -1124,6 +1124,8 @@ El MVP podrá considerarse terminado cuando:
 - [ ] la CLI se ejecute sin `uv` ni `--env-file` usando la configuración de usuario;
 - [ ] exista al menos una evaluación documentada del comportamiento del sistema.
 
+> Estado al 2026-12-12: el MCP remoto se monta en la API (`/mcp`) y se verificó que responde `401` sin token; la falta de verificación con token es lo que deja marcado ese punto. Frontend y backend están desplegados (Vercel y Render).
+
 ---
 
 ## 22. Estado de la planificación
