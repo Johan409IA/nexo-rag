@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: nexo-api
+    runtime: python
+    plan: free
+    region: ohio
+    branch: main
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    buildCommand: pip install .
+    startCommand: nexo-api
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: GEMINI_LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: NEXO_PUBLIC_HOST
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NEXO_MCP_TOKEN
+        sync: false
