@@ -45,7 +45,8 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 ## Próximos pasos
 
 - Extensión CLI y MCP desplegada en Render: PR #9, commit `2f9d0be`; `/health` correcto y las cinco herramientas anunciadas por el MCP remoto autenticado. Johan confirmó que aparecen. Plan en `docs/plans/mcp-catalogo.md`. La cobertura solo refleja páginas almacenadas y la continuación usa desplazamiento en caracteres.
-- Vercel: el despliegue Git fallaba porque el directorio raíz era `.`; se corrigió a `frontend` y el redespliegue quedó Ready. Los recursos locales de `design-taste-frontend` se ignoran; el commit anterior con esos recursos está respaldado en `respaldo-main-antes-de-sincronizar`.
+- Vercel: el despliegue Git fallaba porque el directorio raíz era `.`; se corrigió a `frontend` y el redespliegue quedó Ready. Los recursos locales de `design-taste-frontend` se ignoran; el commit anterior está conservado en la etiqueta local `respaldo-main-antes-de-sincronizar`.
+- Limpieza de ramas: solo queda `main` en local y GitHub; el workspace Orca `sailfish` se eliminó tras guardar su propuesta histórica en el commit local `f577fbf`, conservado por la etiqueta local `respaldo-propuesta-mcp-orca`, sin push.
 - Fase 7 cerrada; sin despliegues ni migraciones pendientes.
 - Pendiente menor de Fase 6: añadir la sección de desarrollo del frontend (`npm install`, `npm run dev`) al `README.md` raíz si se decide documentarla ahí además de la sección de despliegue.
 - Nunca copiar URL ni credenciales a logs/documentación; `.env` es local y está ignorado por Git.

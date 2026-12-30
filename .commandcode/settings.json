@@ -2,7 +2,10 @@
   "permissions": {
     "allow": [
       "Shell(uv:*)",
-      "Shell(set:*)"
+      "Shell(set:*)",
+      "mcp__supabase__execute_sql",
+      "powershell",
+      "Shell(pwsh -NoProfile -NonInteractive -Command '$dir = \"C:\\Users\\Johan Castillon\\Downloads\\docs\"; Get-Item -LiteralPath $dir | Select-Object FullName,Attributes; Get-ChildItem -LiteralPath $dir -Force | Select-Object Name,Mode,Length; \"PDF directos: $((Get-ChildItem -LiteralPath $dir -File -Filter \"*.pdf\").Count)\"')"
     ],
     "deny": [],
     "defaultMode": "default"
