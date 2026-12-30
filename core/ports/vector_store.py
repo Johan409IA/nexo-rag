@@ -1,6 +1,7 @@
 from typing import Protocol
 
 from core.models import Documento, Fragmento, ResultadoBusqueda
+from core.models.documento_catalogo import DocumentoCatalogo
 
 
 class VectorStore(Protocol):
@@ -23,6 +24,16 @@ class VectorStore(Protocol):
 
     def listar_cursos(self) -> list[str]: ...
 
+    def listar_documentos(self, curso: str | None = None) -> list[DocumentoCatalogo]: ...
+
+    def obtener_documento(self, documento_id: int) -> DocumentoCatalogo | None: ...
+
+    def obtener_fragmentos_documento(
+        self, documento_id: int, paginas: list[int]
+    ) -> list[Fragmento]: ...
+
+    def eliminar_documento(self, documento_id: int) -> bool: ...
+
     def guardar_documento_con_fragmentos(
         self,
         documento: Documento,
@@ -35,4 +46,5 @@ class VectorStore(Protocol):
         embedding: list[float],
         k: int = 4,
         curso: str | None = None,
+        documento_id: int | None = None,
     ) -> list[ResultadoBusqueda]: ...

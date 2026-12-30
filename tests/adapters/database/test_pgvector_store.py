@@ -71,6 +71,10 @@ class _ConexionFake:
             raise RuntimeError("falló la inserción del fragmento")
         if consulta.startswith("SELECT f.texto"):
             return _CursorFake(filas=self.filas)
+        if consulta.startswith("SELECT d.id, d.nombre"):
+            return _CursorFake(filas=self.filas)
+        if consulta.startswith("DELETE FROM public.documentos"):
+            return _CursorFake(fila=self.filas[0] if self.filas else None)
         return _CursorFake()
 
     def transaction(self):
@@ -89,6 +93,25 @@ class _ConexionFake:
 def _patch_conexion(monkeypatch, conexion) -> None:
     monkeypatch.setattr(modulo_store, "conectar", lambda _database_url: conexion)
     monkeypatch.setattr(modulo_store, "register_vector", lambda _conn: None)
+
+
+def test_catalogo_consulta_incluye_documentos_sin_fragmentos(monkeypatch) -> None:
+    conexion = _ConexionFake(filas=[(3, "sin.pdf", "Curso", 0, None)])
+    _patch_conexion(monkeypatch, conexion)
+    documentos = PgVectorStore("postgresql://prueba").listar_documentos("Curso")
+    assert documentos[0].paginas == ()
+    assert documentos[0].fragmentos == 0
+    sql, parametros = conexion.consultas[-1]
+    assert "LEFT JOIN public.fragmentos" in sql
+    assert parametros == ["Curso"]
+
+
+def test_eliminar_documento_es_parametrizado_y_transaccional(monkeypatch) -> None:
+    conexion = _ConexionFake(filas=[(3,)])
+    _patch_conexion(monkeypatch, conexion)
+    assert PgVectorStore("postgresql://prueba").eliminar_documento(3)
+    assert conexion.consultas[-1][1] == (3,)
+    assert conexion.transacciones == 1
 
 
 def test_existe_hash_consulta_documentos(monkeypatch) -> None:
@@ -198,3 +221,22 @@ def test_buscar_usa_distancia_coseno_filtro_y_mapea_resultados(monkeypatch) -> N
     assert resultados[0].pagina == 3
     assert resultados[0].score == 0.875
     assert conexion.closed
+
+
+def test_busqueda_combina_filtros_parametrizados(monkeypatch) -> None:
+    conexion = _ConexionFake()
+    _patch_conexion(monkeypatch, conexion)
+    PgVectorStore("postgresql://prueba").buscar([0.1] * 768, curso="curso", documento_id=42)
+    sql, parametros = conexion.consultas[-1]
+    assert "WHERE d.curso = %s AND d.id = %s" in sql
+    assert parametros[1:3] == ["curso", 42]
+
+
+def test_lectura_de_paginas_usa_parametros_y_orden(monkeypatch) -> None:
+    conexion = _ConexionFake()
+    _patch_conexion(monkeypatch, conexion)
+    PgVectorStore("postgresql://prueba").obtener_fragmentos_documento(42, [2, 5])
+    sql, parametros = conexion.consultas[-1]
+    assert "f.pagina = ANY(%s)" in sql
+    assert "ORDER BY f.pagina, f.chunk_index" in sql
+    assert parametros == (42, [2, 5])

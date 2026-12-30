@@ -12,6 +12,17 @@
 - Evaluación de retrieval y generación (consume cuota de Gemini; solo con configuración y autorización): `uv run --env-file .env python eval/evaluate.py`
 - Aún no hay API ni frontend ejecutables.
 
+## MCP remoto (apuntes RAG)
+
+- Servidor HTTP (Streamable HTTP, sin sesiones) en `https://nexo-api-wqtm.onrender.com/mcp`; exige `Authorization: Bearer <NEXO_MCP_TOKEN>` (sin token configurado → 503; ausente/incorrecto → 401). El resto de la API no exige token. Arranque en frío del plan gratuito de Render: la primera petición puede tardar ~1 min.
+- Configurar en un agente de terminal (Command Code): `cmd mcp add --transport http nexo-remoto https://nexo-api-wqtm.onrender.com/mcp --header "Authorization: Bearer <NEXO_MCP_TOKEN>"` (verificar con `cmdc mcp list` o `/mcp`; la herramienta aparece como `mcp__nexo-remoto__buscar_conocimiento`). El token es secreto: se introduce en la configuración del cliente, nunca se versiona.
+- Herramienta `buscar_conocimiento(consulta, k, curso)` — sin LLM, solo retrieval:
+  - `consulta` (string, requerido): pregunta o tema a buscar.
+  - `k` (int, 1–10, defecto 4): número máximo de fragmentos.
+  - `curso` (string o null): filtro por curso; omítelo para buscar en todos.
+  - Devuelve `consulta`, `curso`, `total` y `fragmentos` (cada uno: `texto`, `documento`, `curso`, `pagina`, `score`). Si `total` es 0, no hay evidencia: no inventar respuesta.
+- También disponible en local por stdio: `uv --directory <ruta> run --env-file <ruta>/.env nexo-mcp` (entry point `nexo-mcp`).
+
 ## Convenciones — Arquitectura hexagonal: el core depende de puertos, no de SDKs/adaptadores.
 
 - Usa `uv` para Python; documentación y mensajes de usuario en español.

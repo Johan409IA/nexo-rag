@@ -128,6 +128,9 @@ Hay un baseline documentado con `k = 4` y sin _threshold_. El mensaje fijo se us
 
 ## Fase 3: CLI
 
+Extensión aprobada: comandos `courses`, `documents`, `inspect`, `ingest-dir`,
+`delete` y `doctor`; el plan de trabajo está en `docs/plans/cli-catalogo.md`.
+
 ### Objetivo
 
 Tener una interfaz completa de uso y administración.
@@ -153,6 +156,8 @@ El flujo completo funciona desde la terminal sin lógica RAG dentro del CLI.
 ---
 
 ## Fase 4: MCP
+
+Extensión aprobada: catálogo, cobertura y lectura acotada por páginas, más filtro semántico por identificador de documento. Detalles y verificación en `docs/plans/mcp-catalogo.md`.
 
 ### Objetivo
 

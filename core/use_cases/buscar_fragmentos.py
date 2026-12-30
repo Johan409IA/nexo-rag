@@ -17,6 +17,7 @@ class BuscarFragmentos:
         consulta: str,
         k: int = K_POR_DEFECTO,
         curso: str | None = None,
+        documento_id: int | None = None,
     ) -> list[ResultadoBusqueda]:
         if not consulta.strip():
             raise ValueError("consulta no puede estar vacía")
@@ -24,4 +25,6 @@ class BuscarFragmentos:
             raise ValueError("k debe ser >= 1")
 
         vector = self.embedder.embed_consulta(consulta)
-        return self.store.buscar(vector, k=k, curso=curso)
+        if documento_id is None:
+            return self.store.buscar(vector, k=k, curso=curso)
+        return self.store.buscar(vector, k=k, curso=curso, documento_id=documento_id)

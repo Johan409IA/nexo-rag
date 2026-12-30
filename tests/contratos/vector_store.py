@@ -102,6 +102,21 @@ class ContratoVectorStore:
         assert cursos == sorted(set(cursos))
         assert {CURSO_A, CURSO_B} <= set(cursos)
 
+    def test_catalogo_y_eliminacion(self) -> None:
+        store = self.crear_store()
+        self.guardar(store, documento(HASH_UNO, nombre="vacio.pdf"), [])
+        self.guardar(store, documento(HASH_DOS, nombre="clase.pdf"), [fragmento("tema", 3)])
+        documentos = store.listar_documentos(CURSO)
+        assert [item.nombre for item in documentos] == ["clase.pdf", "vacio.pdf"]
+        clase, vacio = documentos
+        assert (clase.fragmentos, clase.paginas) == (1, (3,))
+        assert (vacio.fragmentos, vacio.paginas) == (0, ())
+        assert store.obtener_documento(clase.id) == clase
+        assert store.eliminar_documento(clase.id) is True
+        assert store.obtener_documento(clase.id) is None
+        assert store.eliminar_documento(clase.id) is False
+        assert not store.existe_hash(HASH_DOS)
+
     def test_buscar_respeta_k(self) -> None:
         embedder = FakeEmbedder()
         store = self.crear_store()
@@ -132,6 +147,17 @@ class ContratoVectorStore:
         resultados = store.buscar(embedder.embed_consulta("cohesión"), k=10, curso=CURSO_B)
 
         assert [resultado.documento for resultado in resultados] == ["b.pdf"]
+
+    def test_lectura_y_busqueda_por_documento(self) -> None:
+        store = self.crear_store()
+        self.guardar(store, documento(HASH_UNO, nombre="a.pdf"), [fragmento("uno", 2)])
+        self.guardar(store, documento(HASH_DOS, nombre="b.pdf"), [fragmento("dos", 1)])
+        doc_a, doc_b = store.listar_documentos(CURSO)
+        assert [f.texto for f in store.obtener_fragmentos_documento(doc_a.id, [2, 3])] == ["uno"]
+        assert store.obtener_fragmentos_documento(doc_b.id, [2]) == []
+        vector = FakeEmbedder().embed_consulta("uno")
+        assert [r.documento for r in store.buscar(vector, k=10, documento_id=doc_b.id)] == ["b.pdf"]
+        assert store.buscar(vector, k=10, curso=CURSO_A, documento_id=doc_b.id) == []
 
     def test_buscar_ordena_por_score_descendente(self) -> None:
         embedder = FakeEmbedder()

@@ -56,7 +56,28 @@ Consume cuota de Gemini (embedding de consulta por pregunta y llamada al LLM gen
 
 ## Uso
 
-El CLI ya está disponible como `nexo` (registrado en `[project.scripts]`). Ingesta desde la terminal y consulta el RAG; no contiene lógica propia: solo llama a los casos de uso.
+El CLI está disponible como `nexo` (registrado en `[project.scripts]`). Permite ingestar, consultar y administrar el catálogo de apuntes.
+
+Para consultar los comandos disponibles, ejecuta `nexo --help` o `nexo -h`.
+Para ver los argumentos y opciones de un comando, usa por ejemplo
+`nexo ingest --help` o `nexo ingest -h`.
+
+```bash
+nexo courses
+nexo documents --curso "Escalabilidad y big data"
+nexo inspect 1
+nexo ingest-dir ./apuntes --curso "Escalabilidad y big data"
+nexo delete 1
+nexo doctor
+```
+
+`courses` muestra cursos con fragmentos recuperables; `documents` incluye también
+documentos sin fragmentos. `inspect` indica páginas recuperables, no páginas
+omitidas. `ingest-dir` procesa solo los PDF de la carpeta indicada, continúa ante
+errores y devuelve código 2 si los hay, 1 si solo hay duplicados y 0 en otro
+caso. `delete` solicita confirmación antes de borrar el documento y sus
+fragmentos. `doctor` comprueba Supabase y la presencia de configuración de
+Gemini, pero no la validez de su clave ni su conectividad.
 
 ```powershell
 uv run --env-file .env nexo ingest "$docs\S15_s1 Ciberseguridad.pdf" --curso "Sistemas de informacion empresarial"
@@ -95,7 +116,16 @@ curl.exe -s -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json
 
 ## MCP (Fase 4)
 
-El servidor MCP expone el retrieval de los apuntes a agentes de IA mediante `buscar_conocimiento(consulta, k=4, curso=None)`. No usa el LLM: devuelve un objeto con `consulta`, `curso`, `total` y `fragmentos` (texto, documento, curso, página y score), valida `1 <= k <= 10` y reutiliza `BuscarFragmentos`. El servidor se llama `rag-apuntes` y se ejecuta por stdio. Las credenciales se cargan desde `.env` con `uv --env-file`, así que no se escriben en la configuración del cliente. En Windows, usa rutas con `/`.
+El servidor MCP expone `buscar_conocimiento(consulta, k=4, curso=None, documento_id=None)` para retrieval semántico sin LLM. Devuelve la consulta, los filtros, el total y fragmentos con texto, documento, curso, página y score; `k` admite valores entre 1 y 10. El filtro por documento y el filtro por curso se combinan si ambos se indican. Cada búsqueda consume un embedding de Gemini.
+
+Las herramientas de lectura solo requieren `DATABASE_URL` y no usan Gemini:
+
+- `listar_cursos()` devuelve los cursos con fragmentos recuperables.
+- `listar_documentos(curso=None)` devuelve IDs, metadatos y páginas almacenadas, incluso de documentos sin fragmentos.
+- `obtener_cobertura_documento(documento_id)` describe las páginas almacenadas, no el total del PDF original.
+- `obtener_fragmentos_documento(documento_id, paginas, desplazamiento=0)` lee entre 1 y 10 páginas por llamada. Si el texto supera 20 000 caracteres, devuelve `truncado` y `siguiente_desplazamiento`: repite la consulta con las mismas páginas y ese desplazamiento para obtener el resto. También identifica las páginas solicitadas sin texto almacenado.
+
+El servidor se llama `rag-apuntes` y admite stdio y HTTP. En el ejemplo local las credenciales se cargan desde `.env` con `uv --env-file`, sin escribirlas en la configuración del cliente. En Windows, usa rutas con `/`.
 
 Configuración por cliente:
 
@@ -141,7 +171,7 @@ El servidor no redacta respuestas: el agente debe citar `curso · documento · p
 - **Ingesta:** el flujo calcula SHA-256 del contenido para detectar duplicados; PyMuPDF extrae texto por página. `IngestarDocumento` omite páginas con menos de 50 caracteres tras `strip()` y reporta sus números; `PageChunker` no filtra y genera un fragmento por página recibida. La ingesta se ejecuta desde la CLI (`nexo ingest`).
 - **Embeddings y almacenamiento:** `GeminiEmbedder` usa `gemini-embedding-2` con vectores de 768 dimensiones; `PgVectorStore` persiste en PostgreSQL + pgvector en Supabase (East US, Ohio). El vector no es campo del modelo de dominio `Fragmento`.
 - **Retrieval y generación:** búsqueda por similitud con `k=4`, sin threshold y con filtro opcional por curso; devuelve fragmentos, fuentes y scores. Con retrieval vacío, `Preguntar` devuelve el mensaje fijo sin llamar al LLM; con resultados, responde `GeminiLLM` con el modelo fijo `gemini-3.5-flash-lite` (reintentos ante 429/503) y fuentes deduplicadas en orden estable. La evaluación formal vive en `eval/`.
-- **MCP:** servidor stdio local sobre el SDK oficial `mcp` 2.x (`MCPServer`) que expone `buscar_conocimiento` sobre `BuscarFragmentos`, sin LLM; devuelve fragmentos con procedencia y valida `1 <= k <= 10`. El cliente lo lanza con `uv --directory ... --env-file ...` para que las credenciales no salgan de `.env`.
+- **MCP:** servidor sobre el SDK oficial `mcp` 2.x (`MCPServer`) que expone búsqueda semántica, catálogo, cobertura y lectura de páginas sin LLM. El cliente local puede lanzarlo con `uv --directory ... --env-file ...`.
 - **Seguridad:** RLS está habilitado en `documentos` y `fragmentos`, sin políticas para `anon`/`authenticated` y con privilegios revocados a esos roles. El backend usa PostgreSQL directo mediante `DATABASE_URL`; el frontend previsto hablará con FastAPI. No se usa `FORCE ROW LEVEL SECURITY`.
 
 Las Fases 0–5 están implementadas y verificadas. Guarda las credenciales solo en `.env` local (ignorado por Git); nunca las incluyas en commits ni en el frontend.
@@ -180,6 +210,14 @@ Render  →  FastAPI (+ MCP en /mcp)    https://nexo-api-wqtm.onrender.com
 ### MCP remoto
 
 El mismo servidor MCP también se sirve por HTTP en `https://nexo-api-wqtm.onrender.com/mcp` (Streamable HTTP sin sesiones). Exige la cabecera `Authorization: Bearer <NEXO_MCP_TOKEN>`: sin token configurado en el servidor responde 503; con token ausente o incorrecto, 401. El resto de la API no exige token. Los hosts aceptados están limitados por `NEXO_PUBLIC_HOST` (protección anti-DNS-rebinding).
+
+En Command Code se añade como servidor HTTP remoto (el uso personal quedó solo remoto; el transporte stdio local `nexo-mcp` sigue disponible para otros clientes):
+
+```powershell
+cmd mcp add --transport http nexo-remoto https://nexo-api-wqtm.onrender.com/mcp --header "Authorization: Bearer <NEXO_MCP_TOKEN>"
+```
+
+El token es un secreto: se introduce en el panel de Render y en la configuración del cliente, nunca se versiona. Verifica con `cmd mcp list` o con `/mcp` dentro de una sesión; la herramienta aparece como `mcp__nexo-remoto__buscar_conocimiento`.
 
 ### CLI personal
 

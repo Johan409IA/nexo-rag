@@ -14,6 +14,58 @@ from core.use_cases.preguntar import MENSAJE_SIN_EVIDENCIA, Preguntar
 from tests.fakes import FakeLLM
 
 
+@pytest.mark.parametrize("opcion", ["--help", "-h"])
+def test_ayuda_principal_muestra_comandos(opcion: str) -> None:
+    resultado = CliRunner().invoke(app, [opcion])
+
+    assert resultado.exit_code == 0
+    for comando in (
+        "courses",
+        "documents",
+        "inspect",
+        "delete",
+        "ingest-dir",
+        "doctor",
+        "ingest",
+        "ask",
+    ):
+        assert comando in resultado.output
+
+
+@pytest.mark.parametrize("opcion", ["--help", "-h"])
+@pytest.mark.parametrize(
+    "comando",
+    ["courses", "documents", "inspect", "delete", "ingest-dir", "doctor", "ingest", "ask"],
+)
+def test_ayuda_de_cada_comando(opcion: str, comando: str) -> None:
+    resultado = CliRunner().invoke(app, [comando, opcion])
+
+    assert resultado.exit_code == 0
+    assert comando in resultado.output
+
+
+def test_courses_lista_cursos_sin_gemini(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Store:
+        def listar_cursos(self) -> list[str]:
+            return ["Curso A", "Curso B"]
+
+    monkeypatch.setattr("cli.main.construir_vector_store_desde_configuracion", Store)
+    resultado = CliRunner().invoke(app, ["courses"])
+    assert resultado.exit_code == 0
+    assert resultado.output.splitlines() == ["Curso A", "Curso B"]
+
+
+def test_courses_sin_resultados(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Store:
+        def listar_cursos(self) -> list[str]:
+            return []
+
+    monkeypatch.setattr("cli.main.construir_vector_store_desde_configuracion", Store)
+    resultado = CliRunner().invoke(app, ["courses"])
+    assert resultado.exit_code == 0
+    assert "No hay cursos" in resultado.output
+
+
 class DobleIngestar:
     """``IngestarDocumento`` con resultado fijo o error programado."""
 
