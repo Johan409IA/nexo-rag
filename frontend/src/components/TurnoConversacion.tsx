@@ -1,4 +1,5 @@
-import { RotateCcw, TriangleAlert } from 'lucide-react'
+import { Check, Copy, RotateCcw, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import type { Turno } from '../lib/tipos'
 import { ListaFuentes } from './ListaFuentes'
@@ -9,6 +10,21 @@ interface Props {
 }
 
 export function TurnoConversacion({ turno, onReintentar }: Props) {
+  const [copia, setCopia] = useState<'inicial' | 'copiado' | 'error'>('inicial')
+
+  async function copiarRespuesta() {
+    const fuentes = turno.fuentes.map((fuente) =>
+      `- ${fuente.curso} · ${fuente.documento} · página ${fuente.pagina}`,
+    ).join('\n')
+    const texto = `${turno.respuesta ?? ''}${fuentes ? `\n\nFuentes:\n${fuentes}` : ''}`
+    try {
+      await navigator.clipboard.writeText(texto)
+      setCopia('copiado')
+    } catch {
+      setCopia('error')
+    }
+  }
+
   return (
     <article className="turno" aria-busy={turno.estado === 'pendiente'}>
       <div className="turno__pregunta">
@@ -59,6 +75,15 @@ export function TurnoConversacion({ turno, onReintentar }: Props) {
               </ReactMarkdown>
             </div>
             <ListaFuentes fuentes={turno.fuentes} />
+            <div className="turno__acciones">
+              <button type="button" className="boton boton--secundario" onClick={copiarRespuesta}>
+                {copia === 'copiado' ? <Check size={16} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.75} aria-hidden="true" />}
+                {copia === 'copiado' ? 'Copiado' : 'Copiar respuesta'}
+              </button>
+              <span className="turno__copia-aviso" role="status">
+                {copia === 'error' ? 'No se pudo copiar. Comprueba los permisos del portapapeles.' : ''}
+              </span>
+            </div>
           </>
         )}
       </div>

@@ -3,6 +3,7 @@ import { Compositor } from './components/Compositor'
 import { SelectorCurso } from './components/SelectorCurso'
 import { TurnoConversacion } from './components/TurnoConversacion'
 import { ErrorApi, listarCursos, preguntar } from './lib/api'
+import { guardarHistorial, leerHistorial } from './lib/historial'
 import type { Turno } from './lib/tipos'
 
 function turnoPendiente(id: number, pregunta: string, curso: string | null): Turno {
@@ -15,17 +16,42 @@ export default function App() {
   const [cursosError, setCursosError] = useState<string | null>(null)
   const [curso, setCurso] = useState('')
   const [pregunta, setPregunta] = useState('')
-  const [turnos, setTurnos] = useState<Turno[]>([])
+  const [historialInicial] = useState(leerHistorial)
+  const [turnos, setTurnos] = useState<Turno[]>(historialInicial.turnos)
+  const [errorHistorial, setErrorHistorial] = useState<string | null>(historialInicial.error)
+  const [historialInvalido, setHistorialInvalido] = useState(historialInicial.error !== null)
   const [esperaHasta, setEsperaHasta] = useState<number | null>(null)
   const [ahora, setAhora] = useState(() => Date.now())
   const [enfocar, setEnfocar] = useState(0)
-  const siguienteId = useRef(1)
+  const siguienteId = useRef(Math.max(0, ...historialInicial.turnos.map((turno) => turno.id)) + 1)
+  const historialAnterior = useRef(JSON.stringify(historialInicial.turnos))
   const finLista = useRef<HTMLDivElement>(null)
 
   const enCurso = turnos.some((turno) => turno.estado === 'pendiente')
   const segundosEspera =
     esperaHasta === null ? null : Math.max(0, Math.ceil((esperaHasta - ahora) / 1000))
   const bloqueado = enCurso || (segundosEspera !== null && segundosEspera > 0)
+
+  useEffect(() => {
+    const actual = JSON.stringify(turnos)
+    if (actual === historialAnterior.current) return
+    let vigente = true
+    try {
+      guardarHistorial(turnos)
+      historialAnterior.current = actual
+      queueMicrotask(() => {
+        if (vigente) {
+          setErrorHistorial(null)
+          setHistorialInvalido(false)
+        }
+      })
+    } catch {
+      queueMicrotask(() => {
+        if (vigente) setErrorHistorial('No se pudo guardar el historial en este navegador.')
+      })
+    }
+    return () => { vigente = false }
+  }, [turnos])
 
   useEffect(() => {
     const control = new AbortController()
@@ -109,6 +135,19 @@ export default function App() {
     void ejecutar(repetido)
   }
 
+  function borrarHistorial() {
+    if (!window.confirm('¿Borrar el historial guardado en este navegador?')) return
+    try {
+      guardarHistorial([])
+      historialAnterior.current = '[]'
+      setTurnos([])
+      setErrorHistorial(null)
+      setHistorialInvalido(false)
+    } catch {
+      setErrorHistorial('No se pudo borrar el historial de este navegador.')
+    }
+  }
+
   return (
     <div className="app">
       <header className="cabecera">
@@ -123,6 +162,16 @@ export default function App() {
       </header>
 
       <main className="conversacion" aria-label="Conversación">
+        <div className="historial">
+          <span className="historial__aviso" role={errorHistorial ? 'alert' : undefined}>
+            {errorHistorial ?? 'Historial guardado en este navegador'}
+          </span>
+          {(turnos.length > 0 || historialInvalido) && (
+            <button type="button" className="boton boton--secundario" onClick={borrarHistorial} disabled={enCurso}>
+              Borrar historial
+            </button>
+          )}
+        </div>
         {turnos.length === 0 ? (
           <section className="vacio">
             <h1 className="vacio__titulo">Pregunta a tus apuntes</h1>

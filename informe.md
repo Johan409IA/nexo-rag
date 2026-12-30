@@ -787,6 +787,8 @@ Funciones mínimas:
 
 La interfaz usa un tema oscuro de grafito con acento verde discreto, tipografía de lectura y referencias visibles al documento, curso y página. Mantiene una sola columna, controles accesibles y estilos CSS propios, sin una biblioteca adicional de componentes.
 
+Las respuestas se pueden copiar con sus referencias. El historial se guarda en el almacenamiento local del navegador y se puede borrar desde la interfaz; pertenece a ese navegador y dispositivo. Cada pregunta sigue enviándose por separado, sin contexto de turnos anteriores ni cambios en la API.
+
 El frontend solo hablará con FastAPI. No incluirá claves de Gemini ni cadenas de conexión a Supabase en variables `VITE_*` ni en el bundle.
 
 ---

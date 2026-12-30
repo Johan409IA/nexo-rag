@@ -218,6 +218,8 @@ Construir la experiencia visual de consulta.
 
 La interfaz de consulta usa tema oscuro, CSS propio y una presentación de fuentes orientada a la lectura. El rediseño conserva el flujo y el contrato existentes.
 
+El historial se conserva en el navegador y puede borrarse; también se pueden copiar las respuestas con sus fuentes. Cada pregunta sigue siendo independiente en la API.
+
 ### Hecho cuando
 
 Se puede preguntar y ver las fuentes contra la API local.
