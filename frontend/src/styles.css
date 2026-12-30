@@ -151,6 +151,26 @@ select {
 
 /* ---------- Estado vacío ---------- */
 
+.historial {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.historial__aviso,
+.turno__copia-aviso {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.historial__aviso[role='alert'],
+.turno__copia-aviso:not(:empty) {
+  color: var(--error);
+}
+
 .vacio {
   margin: auto 0;
   padding: 24px 0;
@@ -202,6 +222,13 @@ select {
 
 .turno__respuesta {
   padding-left: 0;
+}
+
+.turno__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
 
 .turno__pendiente {

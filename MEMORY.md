@@ -54,3 +54,5 @@ Memoria vigente del proyecto. Mantenerla breve y actualizarla al terminar cada t
 - Skill local `.agents/skills/nexo-cli/SKILL.md`: guía a agentes para consultar y administrar el CLI con fuentes, requisitos y efectos de cada comando.
 
 - Frontend: rediseño oscuro aprobado por Johan, con grafito, acento verde discreto, tipografía de lectura y referencias destacadas; conserva la columna y los flujos existentes, con CSS propio y sin nuevas dependencias. Verificado en Edge con API simulada entre 320 y 1440 px y en horizontal de 568 × 320: el aviso de cursos aparece en móvil y las pantallas bajas desplazan la página completa. Sin consumo de Gemini.
+
+- Frontend: historial persistente local con borrado confirmado y reintento de consultas interrumpidas; copia de respuestas Markdown con fuentes. El historial no se envía a la API ni añade contexto entre preguntas. El navegador avisa si falla el almacenamiento o el portapapeles; sin dependencias nuevas.
