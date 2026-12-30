@@ -33,6 +33,8 @@ Se utilizará una **arquitectura hexagonal (puertos y adaptadores)** para manten
 
 > **Fuente de verdad:** este informe contiene las decisiones vigentes del proyecto. `roadmap.md` las desglosa por fases y los planes de `docs/plans/` detallan su implementación. Si se aprueba una decisión nueva, primero se actualiza este informe y luego se propaga a los otros documentos.
 
+El MCP ofrece, además de la búsqueda semántica filtrable por curso y documento, consultas de cursos, documentos, cobertura almacenada y fragmentos por páginas. Las consultas de catálogo y lectura requieren solo PostgreSQL; la búsqueda utiliza un embedding de Gemini. La lectura admite hasta 10 páginas por llamada y limita el texto devuelto a 20 000 caracteres, señalando el truncamiento. La cobertura describe únicamente páginas almacenadas, no el PDF original. Los documentos sin fragmentos aparecen en el catálogo.
+
 ---
 
 ## 2. Objetivos
@@ -500,6 +502,13 @@ El backend será el único componente desplegado que acceda directamente a la ba
 RLS estará habilitado en `documentos` y `fragmentos`, sin políticas para `anon` ni `authenticated`; además, se revocarán explícitamente los privilegios de tabla de esos roles para no depender de los privilegios predeterminados del proyecto. No se usará `FORCE ROW LEVEL SECURITY`: backend y CLI acceden por PostgreSQL directo desde entornos confiables. El frontend no accederá a Supabase ni recibirá la cadena de conexión o credenciales de Gemini.
 
 ### 12.2 Esquema inicial
+
+El CLI incorpora catálogo e inspección de documentos por ID, ingesta de PDFs de
+una carpeta, diagnóstico y eliminación con confirmación. El catálogo incluye
+documentos sin fragmentos; las páginas almacenadas no permiten reconstruir las
+páginas omitidas. Las consultas de catálogo no necesitan Gemini. El diagnóstico
+comprueba Supabase y presencia de configuración de Gemini sin consumir su cuota.
+La ingesta por carpeta procesa archivos individuales y continúa ante errores.
 
 Ejemplo conceptual:
 
