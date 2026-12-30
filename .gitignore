@@ -20,5 +20,8 @@ Thumbs.db
 .DS_Store
 .idea/
 
-# Aprendizaje y configuración local del agente
+# Recursos y configuración locales de agentes
+.agents/skills/design-taste-frontend/
+.commandcode/skills/design-taste-frontend/
 .commandcode/taste/
+.commandcode/settings.json
