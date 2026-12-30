@@ -785,6 +785,8 @@ Funciones mínimas:
 - mensajes de error;
 - diseño adaptable a móviles.
 
+La interfaz usa un tema oscuro de grafito con acento verde discreto, tipografía de lectura y referencias visibles al documento, curso y página. Mantiene una sola columna, controles accesibles y estilos CSS propios, sin una biblioteca adicional de componentes.
+
 El frontend solo hablará con FastAPI. No incluirá claves de Gemini ni cadenas de conexión a Supabase en variables `VITE_*` ni en el bundle.
 
 ---

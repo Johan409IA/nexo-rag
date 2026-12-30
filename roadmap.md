@@ -216,6 +216,8 @@ Construir la experiencia visual de consulta.
 4. Hacer el diseño adaptable a móvil.
 5. Comprobar que no hay claves de Gemini ni cadenas de conexión a Supabase en el bundle; el frontend solo usa `VITE_API_URL` para comunicarse con FastAPI.
 
+La interfaz de consulta usa tema oscuro, CSS propio y una presentación de fuentes orientada a la lectura. El rediseño conserva el flujo y el contrato existentes.
+
 ### Hecho cuando
 
 Se puede preguntar y ver las fuentes contra la API local.
